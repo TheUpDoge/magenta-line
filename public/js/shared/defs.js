@@ -116,7 +116,7 @@ export function cleanLoadout(kit, lo) {
 
 /* What earns experience, and what it says on screen. Score and tokens follow the same table. */
 export const AWARDS = {
-  kill: ['Takedown', 100, 25], mate: ['Squad takedown', 60, 15], assist: ['Assist', 40, 10], far: ['Long distance', 25], multi: ['Combo', 50], streak: ['On a roll', 100, 25], tower: ['Tower fight', 25],
+  kill: ['Takedown', 100, 25], mate: ['Squad takedown', 60, 15], assist: ['Assist', 30, 8], far: ['Long distance', 25], multi: ['Combo', 50], streak: ['On a roll', 100, 25], tower: ['Tower fight', 25],
   capture: ['Tower taken', 200, 60], clear: ['Tower cleared', 75, 20], onair: ['On the air', 100, 40], wreck: ['Vehicle destroyed', 250, 75], hurtride: ['Vehicle hit', 15, 4], demolish: ['Demolition', 75, 20],
   heal: ['Healing', 20, 5], repair: ['Repairs', 25, 6], resupply: ['Resupply', 15, 4], revive: ['Encore', 60, 10], spot: ['Spotted', 10, 2], ride: ['Drop-in', 25, 8], supply: ['Supplies', 30, 0],
   plant: ['Tape planted', 250, 80], pull: ['Tape pulled', 250, 80], blast: ['Uplink down', 200, 60], steal: ['Tape stolen', 100, 30], home: ['Tape home', 500, 200], back: ['Tape recovered', 150, 40], tech: ['Tech rescued', 200, 40],

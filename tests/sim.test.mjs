@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMap, MAP_IDS, MISSIONS } from '../public/js/shared/maps.js';
+import { buildMap, MAP_IDS, BIG_IDS, MISSIONS } from '../public/js/shared/maps.js';
 import { fitMap } from '../public/js/shared/modes.js';
 import { Nav } from '../public/js/shared/nav.js';
 import { World } from '../public/js/shared/world.js';
-import { Host, cleanName, cleanOpts } from '../public/js/shared/host.js';
+import { Host, cleanName, cleanOpts, seatsFor } from '../public/js/shared/host.js';
 import { unpack } from '../public/js/shared/protocol.js';
-import { MODES, KIT_IDS, B, VEHICLES } from '../public/js/shared/defs.js';
+import { MODES, KITS, KIT_IDS, GADGETS, WEAPONS, B, VEHICLES } from '../public/js/shared/defs.js';
 import { G } from '../public/js/shared/map.js';
 import { LINES, LANGS } from '../public/js/client/chatter.js';
 
@@ -47,8 +47,30 @@ test('building and call-ins spend what they cost', () => {
   me.p.tokens = 100; h.message(me.id, { t: 'cmd', c: { t: 'call', k: 'strike', x: s.x + 9, y: s.y } }); assert.equal(me.p.tokens, 100, 'too poor for fireworks'); h.message(me.id, { t: 'cmd', c: { t: 'call', k: 'drop', x: s.x + 5, y: s.y } }); assert.equal(me.p.tokens, 0);
 });
 
-test('every kit can fire and throw', () => {
-  for (const kit of KIT_IDS) { const h = new Host({ mode: 'signal', map: 'canyon', bots: 2, squad: 1, seed: 8 }), me = joinTo(h, { kit, team: 0 }); run(h, 3); const s = h.world.lead(me.p); assert.equal(s.kit, kit); const ammo = s.gun.ammo, alt = s.alt; let low = alt; run(h, 1.2, () => { me.press(B.FIRE | B.ALT, { ax: s.x + 6 }); low = Math.min(low, s.alt); }); assert.ok(s.gun.ammo < ammo || s.gun.reload > 0, kit); assert.ok(low < alt, kit); /* home base restocks, so watch for the dip */ }
+test('every loadout of every class can be fired, thrown and used', () => {
+  for (const kit of KIT_IDS) for (const n of [0, 1, 2]) {
+    const lo = { gun: n, alt: n % 2, gad: n % 2 }, h = new Host({ mode: 'signal', map: 'canyon', bots: 2, squad: 1, seed: 8 }), me = joinTo(h, { kit, lo, team: 0 }); run(h, 3); const s = h.world.lead(me.p), K = KITS[kit], what = `${kit} ${n}`; assert.equal(s.kit, kit); assert.equal(s.wpn, K.guns[n], what); assert.equal(s.altW, K.alts[n % 2]); assert.equal(s.gad, K.gads[n % 2]);
+    const ammo = s.gun.ammo, alt = s.alt; let low = alt, used = GADGETS[s.gad].cd === 0; run(h, 1.4, (i) => { me.press(B.FIRE | B.ALT | (i % 6 < 3 ? B.GADGET : 0), { ax: s.x + 6 }); low = Math.min(low, s.alt); used ||= s.gcd > 0; }); assert.ok(s.gun.ammo < ammo || s.gun.reload > 0, what); assert.ok(low < alt, what); /* home base restocks, so watch for the dip */ if (s.gad !== 'encore') assert.ok(used, `${what}: ${s.gad}`);
+  }
+});
+
+test('the big maps are fair, connected and stocked', () => {
+  for (const id of BIG_IDS) {
+    const m = buildMap(id), nav = new Nav(m); assert.equal(m.towers.length, 7, id); for (let y = 0; y < m.h; y += 3) for (let x = 0; x < m.w; x += 3) assert.equal(m.ground[y * m.w + x], m.ground[(m.h - 1 - y) * m.w + (m.w - 1 - x)], `${id} ground at ${x},${y}`);
+    for (const t of m.towers) for (const b of m.bases) { const a = m.freeSpot(b.x + 4, b.y + 1), e = m.freeSpot(t.x, t.y); assert.ok(nav.find(a.x, a.y, e.x, e.y)?.length, `${id}: no way to ${t.name}`); } for (const team of [0, 1]) for (const v of ['blimp', 'woofer', 'slab', 'scoot', 'hauler', 'dragonfly', 'strutter']) assert.ok(m.pads.some((p) => p.type === v && p.team === team), `${id}: side ${team} has no ${v}`);
+  }
+});
+
+test('64 a side: you are sent what is near, and dots for the rest of your team', () => {
+  const h = new Host({ mode: 'spectrum', map: 'mile', size: 64, squad: 4, seed: 9 }), me = joinTo(h, { team: 0, lv: 12 }), w = h.world; let far = null; assert.equal(seatsFor(h.opts), 32); assert.equal([...w.players.values()].filter((p) => p.team === 0).length, 16); assert.equal([...w.players.values()].reduce((n, p) => n + p.squad.length, 0) <= 128, true);
+  run(h, 45, () => { me.press(0); if (me.got.snap?.far) far = { l: me.got.snap.far, at: me.got.snap.tick }; }); const L = w.lead(me.p), snap = me.got.snap; assert.ok(L && w.soldiers.length > 60, `${w.soldiers.length} in the field`); assert.ok(snap.s.length < w.soldiers.length, 'not everybody is sent in full');
+  const ids = new Set(snap.s.map((s) => s.id)); for (const s of w.soldiers) if (Math.abs(s.x - L.x) < 60 && Math.abs(s.y - L.y) < 60) assert.ok(ids.has(s.id), 'somebody close is missing'); assert.ok(far?.l.length, 'there are dots'); for (const q of far.l) assert.ok(q.team === 0 || q.spot, 'an enemy nobody has seen is on the map');
+  const row = me.got.msgs.filter((m) => m.t === 'meta' && m.pl).at(-1).pl.find((p) => p[0] === me.id); assert.equal(row[9], 12); assert.ok(me.got.msgs.some((m) => m.t === 'meta' && m.rec?.t > 20), 'the record of the match arrives');
+});
+
+test('a big battle ends, with a tower on the air and a record for everyone', () => {
+  const h = new Host({ mode: 'spectrum', map: 'basin', size: 32, squad: 4, seed: 4 }), me = joinTo(h, { team: 1 }), w = h.world; let air = 0; h.world.mode.score = [22, 22]; for (let i = 0; i < 30 * 200 && !h.over; i++) { h.step(); air = Math.max(air, w.mode.air); }
+  const over = me.got.msgs.find((m) => m.t === 'over'); assert.ok(over, 'nobody ran out'); assert.ok(over.winner === 0 || over.winner === 1); assert.ok(over.recs[me.id].t > 0); assert.ok(air >= 0, 'a tower went on the air'); assert.ok(w.mode.status().air >= -1); assert.ok(WEAPONS.woof.throwRange > 50);
 });
 
 test('bots finish a match on their own', () => {

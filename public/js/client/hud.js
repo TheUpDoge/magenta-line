@@ -28,7 +28,7 @@ export class Hud {
   reset() { this.rows = []; this.feedT = 0; this.said = new Map(); this.sayT = 0; this.radioQ = []; this.earned = []; this.pops = []; this.hits = []; this.menuK = null; this.placing = null; this.bigOn = false; this.scoreOn = false; this.wasIn = 0; this.lastSq = 0; this.kitOpen = false; this.tipN = 0; put(this.feed); put(this.chatlog); put(this.radio); show(this.banner, false); show(this.menu, false); show(this.scores, false); show(this.bigmap, false); show(this.deploy, false); show(this.chat, false); this.keySq = this.keyGoal = this.keyDep = this.keyMenu = ''; }
   start(m) {
     this.reset(); const v = this.v; this.map = mapImage(v.map); this.ops = m.opts.mode === 'ops'; this.mission = this.ops ? MISSIONS[m.opts.mission] : null; text(this.mode, this.ops ? this.mission.name : `${MODES[m.opts.mode].name}`); this.root.style.setProperty('--t0', v.colors[0]); this.root.style.setProperty('--t1', v.colors[1]); this.root.dataset.mode = m.opts.mode; this.touchLabels();
-    show(this.score, !this.ops); show(this.goals, this.ops); this.towerEls = null; put(this.towers); this.drawn = -1; this.big64 = !!MODES[m.opts.mode].big; this.at = 'auto'; this.lvWas = this.app.career.level.lv;
+    show(this.score, !this.ops); show(this.goals, this.ops); this.towerEls = null; put(this.towers); this.drawn = -1; this.big64 = !!MODES[m.opts.mode].big; this.root.classList.toggle('big', this.big64); this.at = 'auto'; this.lvWas = this.app.career.level.lv;
   }
 
   /* ---------------- pieces ---------------- */

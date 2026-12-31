@@ -77,7 +77,7 @@ class Signal extends Mode {
 
 /* The big one. Same bandwidth as Signal War, but one tower at a time is on the air and counts for three. */
 class Spectrum extends Signal {
-  init() { this.setTowers(); const n = this.w.opts.tickets || 800; this.score = [n, n]; this.max = n; this.respawnDelay = 6; this.reinEvery = 11; this.air = -1; this.airT = 50; }
+  init() { this.setTowers(); const n = this.w.opts.tickets || 1000; this.score = [n, n]; this.max = n; this.respawnDelay = 6; this.reinEvery = 11; this.air = -1; this.airT = 50; }
   worth(team) { let n = 0; for (const t of this.towers) if (t.own === team) n += t.i === this.air ? 3 : 1; return n; }
   tick(dt) {
     this.stepTowers(dt); this.airT -= dt;

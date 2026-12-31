@@ -79,7 +79,7 @@ const app = (window.game = {
   frame() {
     requestAnimationFrame(() => this.frame()); const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const v = this.view; if (!v.ready || !this.stage.scene) return; if (this.held) { this.stage.render(v, 0); return; }
     this.acc = Math.min(0.25, (this.acc || 0) + dt); while (this.acc >= DT) { this.acc -= DT; this.tick(); }
-    v.update(dt, this.acc / DT); this.camera(dt); this.audio.ear = this.stage.focus; this.stage.size(); this.stage.render(v, dt);
+    v.update(dt, this.acc / DT); this.camera(dt); this.audio.ear = this.stage.focus; this.stage.size(); this.stage.render(v, dt); this.stage.keepUp(dt);
     if (!this.demo) { if (!this.hud.root.hidden) this.hud.frame(dt); this.slowT = (this.slowT || 0) + dt; if (this.slowT > 0.1) { this.slowT = 0; this.hud.slow(); } } this.frames = (this.frames || 0) + 1;
   },
   tick() {
@@ -101,7 +101,7 @@ function boot() {
   app.settings.battle = { ...PLAIN.battle, ...app.settings.battle }; app.settings.los = { ...app.settings.los }; if (!KITS[app.settings.kit]) app.settings.kit = 'vanguard';
   try { app.stage = new Stage($('game')); } catch (e) { console.error(e); $('oops').hidden = false; return; }
   app.audio = new Audio(app.settings); app.view = new View(app.stage, app.audio); app.input = new Input($('game'), $('hud'), app.settings); app.campaign = new Campaign(store); app.career = new Career(store); app.hud = new Hud(app, $('hud')); app.ui = new UI(app, $('ui')); app.view.on((t, d) => app.onView(t, d)); app.input.press = (n, on, e) => app.press(n, on, e); app.input.tapped = (x, y) => app.playing && app.hud.tapField(x, y);
-  app.apply(); for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => app.audio.wake(), { passive: true }); addEventListener('resize', () => app.stage.size()); document.addEventListener('visibilitychange', () => { if (document.hidden && app.playing && app.session?.kind === 'local' && !app.held) app.pause(); if (app.audio.ctx) { if (document.hidden) app.audio.ctx.suspend(); else app.audio.ctx.resume().catch(() => {}); } });
+  addEventListener('pagehide', () => app.career.write(true)); app.apply(); for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => app.audio.wake(), { passive: true }); addEventListener('resize', () => app.stage.size()); document.addEventListener('visibilitychange', () => { if (document.hidden && app.playing && app.session?.kind === 'local' && !app.held) app.pause(); if (app.audio.ctx) { if (document.hidden) app.audio.ctx.suspend(); else app.audio.ctx.resume().catch(() => {}); } });
   app.last = performance.now(); app.attract(); app.frame(); const code = /room=([a-z]{4})/i.exec(location.hash)?.[1]; if (code) { app.ui.open('online'); serverRooms(app.serverBase()).then((r) => { if (r) { app.net = 'server'; app.join(code.toUpperCase()); } }); } else app.ui.open('title');
 }
 boot();

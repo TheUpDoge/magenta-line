@@ -32,6 +32,14 @@ test('bad codes and noise get a polite answer or none', async () => {
   const c = client(); await once(c.ws, 'open'); c.ws.send('not json'); c.ws.send(JSON.stringify([1])); c.ws.send(Buffer.from([1, 2, 3])); c.say({ t: 'join', code: 'ZZZZ' }); assert.match((await c.get('err')).m, /No room/); c.say({ t: 'ping', n: 4 }); assert.equal((await c.get('pong')).n, 4); c.ws.close();
 });
 
+test('a 64 a side room takes 32 people and keeps time with them all', async () => {
+  const say = { t: 'create', opts: { mode: 'spectrum', map: 'mile', size: 64, squad: 4 }, pub: true, info: { name: 'P0', team: 0 } }, all = [client()]; await once(all[0].ws, 'open'); all[0].say(say); const { code } = await all[0].get('room'); for (let i = 1; i < 32; i++) all.push(client()); await Promise.all(all.slice(1).map((c) => once(c.ws, 'open'))); all.slice(1).forEach((c, i) => c.say({ t: 'join', code, info: { name: 'P' + (i + 1), lo: { gun: 9 }, lv: 1e9 } }));
+  await Promise.all(all.map((c) => c.get('start'))); const room = rooms.get(code), W = room.host.world, people = [...W.players.values()]; assert.equal(people.length, 32); assert.equal(people.filter((p) => p.bot).length, 0, 'everybody is a person'); assert.equal(people.filter((p) => p.team === 0).length, 16);
+  const late = client(); await once(late.ws, 'open'); late.say({ t: 'join', code, info: {} }); assert.match((await late.get('err')).m, /full/); late.ws.close();
+  let q = 0; const beat = setInterval(() => { q++; all.forEach((c, i) => c.say({ t: 'i', a: [q, Math.cos(i + q / 40), Math.sin(i + q / 40), 128, 80, 1] })); }, 33), t0 = Date.now(), k0 = W.tick, bytes = all.map(() => 0); all.forEach((c, i) => c.ws.on('message', (d, bin) => { if (bin) bytes[i] += d.byteLength; })); await new Promise((r) => setTimeout(r, 6000)); clearInterval(beat); const sec = (Date.now() - t0) / 1000, rate = (W.tick - k0) / sec, kb = Math.max(...bytes) / sec / 1024;
+  console.log(`# 32 people, ${W.soldiers.length} troopers: ${rate.toFixed(1)} steps a second, at most ${kb.toFixed(0)} KB a second each`); assert.ok(rate > 28, `${rate} steps a second`); assert.ok(kb < 150, `${kb} KB a second`); assert.ok(all.every((c) => c.me?.k > 60), 'everybody is heard'); all.forEach((c) => c.ws.close());
+});
+
 test('campaign rooms hold four', async () => {
   const cs = Array.from({ length: 5 }, client); await Promise.all(cs.map((c) => once(c.ws, 'open'))); cs[0].say({ t: 'create', opts: { mode: 'ops', mission: 1 }, info: { name: 'One', roster: [{ name: 'Ada', kit: 'patch', rank: 2 }] } }); const { code } = await cs[0].get('room'); for (const c of cs.slice(1, 4)) { c.say({ t: 'join', code, info: {} }); await c.get('start'); } cs[4].say({ t: 'join', code, info: {} }); assert.match((await cs[4].get('err')).m, /full/); for (const c of cs) c.ws.close();
 });

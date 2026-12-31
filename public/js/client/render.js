@@ -69,9 +69,9 @@ export class Stage {
     this.w = w; this.h = h; this.lastPpu = this.ppu; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.fit(true);
   }
   /** Slow device? Give things up one at a time until it keeps up: sparks, then shadow detail, then fresh
-      shadows on every frame, then pixels. Nothing comes back until the next match, so it never flickers. */
+      shadows on every frame, then pixels. A new match gets one step back; nothing changes back during a match, so it never flickers. */
   keepUp(dt) {
-    const p = this.pace; if (!this.auto || this.ease >= 4 || document.hidden) return; if (dt > 0 && dt < 0.09) { p.t += dt; p.n++; } else p.bad = (p.bad || 0) + 1; if (p.n + (p.bad || 0) < 90) return;
+    const p = this.pace; if (!this.auto || this.ease >= 4 || document.hidden) return; if (p.n < 0) { p.n++; return; } if (dt > 0 && dt < 0.09) { p.t += dt; p.n++; } else p.bad = (p.bad || 0) + 1; if (p.n + (p.bad || 0) < 90) return;
     const slow = p.t / Math.max(1, p.n) > 1 / 42 || p.bad > 20; p.t = p.n = p.bad = 0; p.slow = slow ? (p.slow || 0) + 1 : 0; if (p.slow < 2) return; p.slow = 0; this.setEase(this.ease + 1);
   }
   setEase(n) { this.ease = n; if (this.fx) this.fx.low = n >= 1; if (this.sun) { const m = n >= 2 ? 1024 : 1536; if (this.sun.shadow.mapSize.x !== m) { this.sun.shadow.mapSize.set(m, m); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } this.sun.shadow.autoUpdate = n < 3; } this.fit(true); }
@@ -92,7 +92,7 @@ export class Stage {
     this.team = teamColors.map(col);
     const sun = (this.sun = new T.DirectionalLight(th.sun, th.sunI)); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); sc.add(new T.HemisphereLight(th.sky, th.gnd, th.hemi));
     this.flashes = Array.from({ length: 3 }, () => { const l = new T.PointLight('#ffb060', 0, 15, 1.4); sc.add(l); return { l, t: 0, p: 0 }; });
-    this.paintGround(); this.buildTerrain(); this.buildScenery(); this.buildDynamic(); this.pace = { t: 0, n: -90 }; if (this.ease) this.setEase(this.ease);
+    this.paintGround(); this.buildTerrain(); this.buildScenery(); this.buildDynamic(); this.pace = { t: 0, n: -90 }; if (this.ease) this.setEase(this.auto ? this.ease - 1 : 0);
   }
   dispose() { if (!this.scene) return; this.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose?.(); const m = o.material; if (m && m !== this.mat) { m.map?.dispose?.(); m.dispose?.(); } }); this.groundTex?.dispose(); this.maskTex?.dispose(); this.scene = null; }
 

@@ -72,7 +72,7 @@ export class Shared {
   }
   /* host side */
   /** Matches are numbered, so a message that arrives late never lands in the next one. */
-  begin(opts) { this.opts = opts; this.game = (this.game || 0) + 1; this.starts = new Map(); this.run.post({ a: 'new', opts: { ...opts, snapEvery: MODES[opts.mode]?.big ? 4 : 3 }, room: true }); this.run.post({ a: 'join', c: 'me', info: this.info }); for (const [k, m] of this.members) this.run.post({ a: 'join', c: k, info: m.info }); }
+  begin(opts) { this.opts = opts; this.game = (this.game || 0) + 1; this.starts = new Map(); this.metas = new Map(); this.metaT = performance.now(); this.run.post({ a: 'new', opts: { ...opts, snapEvery: MODES[opts.mode]?.big ? 4 : 3 }, room: true }); this.run.post({ a: 'join', c: 'me', info: this.info }); for (const [k, m] of this.members) this.run.post({ a: 'join', c: k, info: m.info }); }
   announce() { this.lob?.announce({ code: this.code, mode: this.opts.mode, map: this.opts.map, mission: this.opts.mission || 0, players: 1 + this.members.size, max: this.max, by: this.info.name }); }
   readPeers() {
     const now = performance.now(), here = new Set();
@@ -85,9 +85,15 @@ export class Shared {
     for (const [k, m] of this.members) if (!here.has(k) && now - m.seen > 4000) { this.members.delete(k); this.run.post({ a: 'leave', c: k }); this.announce(); }
   }
   fromHost(o) {
-    if (o.done) return;
+    if (o.done) return; if (this.metas.size && performance.now() - this.metaT > (this.members.size > 2 ? 500 : 250)) this.status();
     if (o.all) { const bytes = pack(o.all, o.snap); this.cb.packet(bytes); if (this.members.size) this.emit(0, b64(bytes)); }
-    else if (o.m) { if (o.c === 'me') this.cb.message(o.m); else if (o.m.t === 'chat' || o.m.t === 'over') { if (this.lastAll !== JSON.stringify(o.m)) { this.lastAll = JSON.stringify(o.m); this.emit(0, o.m); } } else { if (o.m.t === 'start') this.starts.set(o.c, o.m); this.emit(o.c, o.m); } }
+    else if (o.m) { if (o.c === 'me') this.cb.message(o.m); else if (o.m.t === 'meta') this.metas.set(o.c, { ...this.metas.get(o.c), ...o.m }); else if (o.m.t === 'chat' || o.m.t === 'over') { if (o.m.t === 'over') this.status(); if (this.lastAll !== JSON.stringify(o.m)) { this.lastAll = JSON.stringify(o.m); this.emit(0, o.m); } } else { if (o.m.t === 'start') this.starts.set(o.c, o.m); this.emit(o.c, o.m); } }
+  }
+  /** Everyone's status goes out as one message, a few times a second: a page room only carries about 40 a second. */
+  status() {
+    this.metaT = performance.now(); if (!this.metas.size) return; const each = {}; let all = {};
+    for (const [k, m] of this.metas) { const { sp, un, sq, rec, ...same } = m; all = { ...all, ...same }; if (this.members.has(k)) each[k] = { sp, un, sq, rec }; }
+    this.metas.clear(); this.push(0, { ...all, t: 'metas', each });
   }
   /** Messages are cut into parts small enough for the channel. String = binary packet, object = JSON. */
   emit(to, m) {
@@ -103,7 +109,7 @@ export class Shared {
       else if (this.started && p.g !== this.game && m?.t !== 'err') { // another match is on and its start never got here: ask for it
         this.lost ||= this.heard; if (this.heard - this.lost > 900) { this.lost = this.heard; this.send({ t: 'again' }); } return;
       }
-      if (p.b) { if (this.started) this.cb.packet(unb64(s)); } else { if (m.t === 'err') { this.cb.error(m.m); this.leave(); } else this.cb.message(m); } } catch (e) { console.warn('bad packet', e); }
+      if (p.b) { if (this.started) this.cb.packet(unb64(s)); } else { if (m.t === 'err') { this.cb.error(m.m); this.leave(); } else if (m.t === 'metas') { const { each, ...same } = m; if (each[this.key]) this.cb.message({ ...same, ...each[this.key], t: 'meta' }); } else this.cb.message(m); } } catch (e) { console.warn('bad packet', e); }
   }
   tell() {
     const now = performance.now(); if (now - (this.heard || this.t0) > 9000) { this.cb.error(this.heard ? 'The host left, so the match ended.' : 'No room is answering to that code.'); this.leave(); return; }
