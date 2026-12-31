@@ -60,6 +60,10 @@ npm test                 # simulation, maps, modes, hostile input, server with r
 npm run test:browser     # plays the page in Chromium; needs Playwright. Rooms on a shared page run against a stand-in
 ```
 
-## Credits
+## Licence
 
-Three.js 0.186.1 (MIT) in `public/vendor/`. Fonts Archivo, Permanent Marker and VT323, licences in `public/fonts/LICENSES.txt`.
+The game is under the [MIT licence](LICENSE). Three things in it belong to other people and keep their own licences:
+
+- Three.js 0.186.1, MIT, in `public/vendor/`
+- Archivo and VT323, SIL Open Font License 1.1, in `public/fonts/`
+- Permanent Marker, Apache License 2.0, in `public/fonts/`

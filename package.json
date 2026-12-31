@@ -2,6 +2,7 @@
   "name": "magenta-line",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Magenta Line: a retrowave squad war for one player or a room full of them. Bots included.",
   "scripts": {
