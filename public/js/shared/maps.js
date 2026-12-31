@@ -1,6 +1,7 @@
-// The five battle maps and the eight campaign maps. Battle maps are built once and rotated 180 degrees,
+// The battle maps and the eight campaign maps. Battle maps are built once and rotated 180 degrees,
 // so neither side ever starts with the better hill.
 import { GameMap, G } from './map.js';
+import { MODES } from './defs.js';
 
 const T = Math.PI / 2;
 
@@ -115,6 +116,68 @@ function boardwalk() {
   return m;
 }
 
+/* ---------------- the big two: 256 by 160, seven towers, built for 64 a side ---------------- */
+/** Vehicle pads with room to turn around on. */
+const park = (m, team, list) => { for (const [t, x, y, a] of list) { m.reserve(x, y, t === 'blimp' ? 4.6 : t === 'scoot' ? 1.8 : 2.9); m.pad(t, x, y, team, a); } };
+
+function mile() {
+  const m = new GameMap({ id: 'mile', name: 'Magenta Mile', w: 256, h: 160, theme: 'beach', seed: 1988, sym: true, base: G.GRASS });
+  // Sea along the top and the bottom, a lagoon cutting in from each side, and one long strip between them.
+  m.blob(128, 176, 190, G.SHALLOW, { ry: 35, wobble: 0.1 }); m.blob(128, 176, 190, G.DEEP, { ry: 30, wobble: 0.1 });
+  for (let x = 6; x < 256; x += 13) m.blob(x, 139 + ((x * 7) % 5), 9, G.SAND, { ry: 5, wobble: 0.3 });
+  m.blob(92, 128, 17, G.SHALLOW, { ry: 21 }); m.blob(92, 131, 13, G.DEEP, { ry: 18 }); m.blob(84, 96, 11, G.SHALLOW, { ry: 14 }); m.blob(85, 99, 7, G.DEEP, { ry: 11 });
+  for (let i = 0; i < 22; i++) m.blob(m.rng.range(10, 246), m.rng.range(30, 130), m.rng.range(4, 8), G.DIRT, { wobble: 0.6 });
+  m.rect(96, 62, 64, 36, G.CONCRETE); m.rect(40, 54, 26, 24, G.CONCRETE); m.rect(150, 104, 34, 24, G.CONCRETE);
+  // The mile itself, the two coast roads, and the streets that tie them together.
+  m.road([[18, 80], [70, 84], [128, 80]], 8); m.road([[22, 84], [44, 122], [70, 134]], 6); m.road([[22, 76], [40, 46], [84, 36], [136, 38], [186, 28]], 6);
+  m.road([[70, 134], [110, 130], [150, 124], [172, 116]], 6); m.road([[52, 66], [54, 100], [48, 122]], 5); m.road([[104, 36], [104, 124]], 6); m.road([[84, 38], [78, 82]], 5); m.road([[128, 60], [128, 100]], 7); m.road([[150, 122], [152, 82]], 6);
+  m.baseA(20, 80, 12);
+  m.tower('Grand Arcade', 128, 80, 9); m.tower('Pastel Motel', 54, 60, 8); m.tower('Ferry Dock', 66, 128, 8); m.tower('Roller Rink', 104, 40, 8);
+  m.tower('Mirror Hotel', 202, 100, 8); m.tower('Sunken Garden', 190, 32, 8); m.tower('Water Park', 152, 120, 8);
+  for (const t of m.towers) m.reserve(t.x, t.y, 4.5);
+  m.decor.push({ t: 'wheel', x: 128, y: 67 });
+  const shelf = [['shelf', 3, 3], ['shelf', 9, 4], ['crate', 6, 2]], arc = [['arcade', 2, 2], ['arcade', 4, 2], ['arcade', 6, 2], ['arcade', 2, 5], ['arcade', 4, 5]];
+  m.building(110, 66, 12, 10, { style: 1, doors: 'nsew', inside: arc, sign: 'ARCADE' }); m.building(110, 84, 12, 9, { style: 5, doors: 'ne', inside: shelf, sign: 'TAPES' });
+  m.building(98, 63, 8, 8, { style: 4, solid: true, tall: 9 }); m.building(90, 88, 11, 8, { style: 2, doors: 'se' }); m.building(112, 100, 10, 8, { style: 3, doors: 'ns', sign: 'DINER' });
+  m.building(38, 50, 11, 8, { style: 2, doors: 'se', inside: shelf, sign: 'MOTEL' }); m.building(60, 48, 8, 12, { style: 2, doors: 'ws' }); m.building(60, 68, 10, 8, { style: 0, doors: 'nw' }); m.building(36, 66, 9, 7, { style: 4, solid: true, tall: 7 });
+  m.building(54, 118, 9, 7, { style: 0, doors: 'es' }); m.building(70, 114, 8, 7, { style: 3, doors: 'sw', sign: 'FERRY' }); m.building(34, 104, 9, 8, { style: 1, doors: 'ne' }); m.building(60, 94, 10, 8, { style: 5, doors: 'ws' });
+  m.building(88, 44, 11, 8, { style: 1, doors: 'ne', inside: arc, sign: 'ROLLER' }); m.building(92, 22, 10, 7, { style: 3, doors: 'se' }); m.building(118, 24, 12, 7, { style: 2, doors: 'sw' }); m.building(66, 24, 9, 8, { style: 0, doors: 'es' });
+  m.building(158, 106, 9, 8, { style: 3, doors: 'sw', sign: 'SPLASH' }); m.building(138, 110, 8, 7, { style: 1, doors: 'se' }); m.building(166, 122, 9, 6, { style: 0, doors: 'nw' }); m.building(126, 112, 9, 8, { style: 4, solid: true, tall: 8 });
+  m.building(26, 32, 9, 8, { style: 5, doors: 'se' }); m.building(46, 32, 9, 7, { style: 0, doors: 'se' });
+  for (const [x, y, a] of [[116, 78, 3.1], [64, 60, 0], [46, 64, 1.6], [62, 136, 1.6], [74, 122, -0.6], [104, 50, 1.6], [96, 34, 3.1], [146, 114, 3.6], [160, 126, 0.8], [76, 78, 0], [90, 80, 0], [44, 92, 0], [104, 110, 0], [34, 78, 0]]) m.nest(x, y, a);
+  for (const [x, y] of [[70, 83], [98, 79], [118, 84], [52, 92], [103, 58], [105, 104], [82, 60], [140, 122], [44, 118]]) m.put('wreck', x, y, { force: true, rot: m.rng.int(0, 1) * T, v: m.rng.int(0, 3) });
+  park(m, 0, [['slab', 30, 72, 0], ['slab', 30, 88, 0], ['woofer', 10, 86, 0], ['hauler', 26, 66, -T], ['hauler', 24, 96, T], ['buggy', 34, 80, 0], ['buggy', 18, 94, T], ['buggy', 18, 66, -T], ['scoot', 32, 76, 0], ['scoot', 32, 84, 0], ['scoot', 14, 68, -T], ['strutter', 12, 62, 0], ['dragonfly', 8, 72, 0], ['dragonfly', 8, 96, 0], ['blimp', 14, 104, 0], ['skimmer', 40, 131, 0], ['flak', 28, 60, 0], ['flak', 32, 98, 0]]);
+  park(m, -1, [['buggy', 60, 82, 0], ['scoot', 80, 130, 0], ['skimmer', 94, 112, 0], ['slab', 100, 74, 0], ['scoot', 110, 32, 0], ['flak', 122, 58, 1.5], ['buggy', 146, 128, 0], ['woofer', 70, 40, 0]]);
+  m.scatter('crate', 26, { on: [G.CONCRETE, G.GRASS] }); m.scatter('barrel', 18, { on: [G.CONCRETE, G.GRASS] }); m.scatter('lamp', 26, { on: [G.CONCRETE], gap: 2 }); m.scatter('umbrella', 24, { on: [G.SAND], gap: 1 }); m.scatter('palm', 210, { on: [G.GRASS, G.SAND], gap: 1 }); m.scatter('bush', 150, { on: [G.GRASS] }); m.scatter('rock', 14, { on: [G.GRASS, G.SAND], gap: 1 });
+  m.tapes = [{ x: 10, y: 80 }, { x: 246, y: 80 }]; m.sectors = [[[54, 64], [66, 124]], [[122, 80], [134, 80]], [[202, 96], [190, 36]]];
+  return m;
+}
+
+function basin() {
+  const m = new GameMap({ id: 'basin', name: 'Afterglow Basin', w: 256, h: 160, theme: 'desert', seed: 6160, sym: true, base: G.SAND });
+  for (let i = 0; i < 60; i++) m.blob(m.rng.range(4, 252), m.rng.range(4, 156), m.rng.range(4, 10), G.DIRT, { wobble: 0.6 });
+  // What is left of a lake, and the river bed that used to feed it.
+  m.blob(128, 80, 32, G.GRASS, { ry: 24, wobble: 0.35 }); m.road([[60, 158], [74, 132], [70, 104], [92, 88], [110, 84]], 9, G.DIRT); m.blob(116, 94, 13, G.SHALLOW, { ry: 9 }); m.blob(115, 95, 9, G.DEEP, { ry: 6 });
+  for (const [x, y, r, h] of [[52, 108, 10, 5], [84, 118, 9, 4], [48, 34, 10, 5], [86, 60, 9, 4], [72, 18, 9, 4], [104, 14, 8, 3], [118, 130, 10, 5], [150, 140, 9, 4], [106, 108, 6, 3], [34, 142, 9, 5], [96, 142, 7, 3], [12, 30, 9, 5], [10, 132, 8, 4], [70, 76, 5, 3], [150, 48, 7, 3]]) m.blob(x, y, r, null, { mesa: h, wobble: 0.5, ry: r * 0.78 });
+  m.road([[20, 80], [56, 88], [94, 74], [128, 80]], 7); m.road([[20, 84], [36, 120], [64, 128], [104, 122], [136, 116], [170, 122]], 6); m.road([[20, 76], [30, 54], [62, 48], [104, 38], [140, 28], [196, 30]], 6);
+  m.road([[62, 48], [60, 88]], 5); m.road([[104, 38], [112, 62], [128, 80]], 5); m.road([[64, 128], [66, 92]], 5, G.DIRT); m.road([[136, 116], [128, 80]], 5); m.rect(20, 8, 44, 14, G.CONCRETE); m.road([[30, 54], [40, 16]], 5);
+  m.baseA(20, 80, 12);
+  m.tower('Dry Lake Tower', 128, 80, 9); m.tower('Rocket Motel', 62, 50, 8); m.tower('Pipe Yard', 64, 126, 8); m.tower('Sunset Drive-In', 106, 36, 8);
+  m.tower('Chrome Refinery', 194, 110, 8); m.tower('Silo Nine', 192, 34, 8); m.tower('Radio Mesa', 150, 124, 8);
+  for (const t of m.towers) m.reserve(t.x, t.y, 5);
+  m.building(50, 54, 10, 8, { style: 3, doors: 'en', inside: [['shelf', 3, 3], ['crate', 6, 4]], sign: 'MOTEL' }); m.building(66, 38, 9, 7, { style: 2, doors: 'sw' }); m.building(66, 56, 8, 7, { style: 0, doors: 'nw' });
+  m.building(52, 114, 10, 8, { style: 4, doors: 'es' }); m.building(70, 116, 8, 6, { style: 4, solid: true, tall: 8 }); m.building(70, 130, 9, 7, { style: 2, doors: 'nw' });
+  m.building(92, 26, 10, 7, { style: 1, doors: 'se', sign: 'MOVIES' }); m.building(112, 26, 9, 7, { style: 3, doors: 'sw' }); m.building(94, 42, 7, 6, { style: 0, doors: 'ne' }); m.building(116, 66, 9, 8, { style: 2, doors: 'se', sign: 'GAS' });
+  m.building(138, 118, 7, 7, { style: 3, doors: 'es' }); m.building(156, 114, 9, 7, { style: 4, doors: 'sw' }); m.building(26, 10, 11, 8, { style: 5, doors: 'se', inside: [['crate', 3, 3], ['crate', 6, 4]] }); m.building(48, 10, 10, 8, { style: 4, solid: true, tall: 6 }); m.building(34, 96, 9, 7, { style: 0, doors: 'ne' }); m.building(36, 60, 8, 7, { style: 2, doors: 'se' });
+  for (const [x, y, a] of [[116, 78, 3.1], [70, 48, 0], [54, 46, 3.1], [72, 124, 0], [58, 134, 1.6], [98, 34, 3.1], [106, 46, 1.6], [142, 128, 2.5], [158, 124, 0], [80, 82, 0], [104, 78, 0], [46, 86, 0], [88, 100, 0], [36, 80, 0]]) m.nest(x, y, a);
+  for (const [x, y] of [[58, 70], [84, 78], [120, 90], [44, 118], [90, 40], [112, 116], [136, 92]]) m.put('wreck', x, y, { force: true, rot: m.rng.int(0, 1) * T, v: 1 });
+  park(m, 0, [['slab', 32, 72, 0], ['slab', 32, 88, 0], ['slab', 24, 98, T], ['woofer', 9, 88, 0], ['hauler', 26, 64, -T], ['hauler', 16, 98, T], ['buggy', 35, 80, 0], ['buggy', 18, 64, -T], ['scoot', 33, 76, 0], ['scoot', 33, 84, 0], ['scoot', 12, 66, -T], ['strutter', 10, 58, 0], ['strutter', 10, 102, 0], ['dragonfly', 8, 70, 0], ['dragonfly', 7, 94, 0], ['blimp', 14, 112, 0], ['flak', 28, 56, 0], ['flak', 30, 104, 0]]);
+  park(m, -1, [['buggy', 58, 82, 0], ['scoot', 78, 126, 0], ['slab', 98, 66, 0], ['strutter', 44, 16, 0], ['scoot', 122, 45, 0], ['flak', 120, 60, 1.5], ['buggy', 144, 114, 0], ['woofer', 79, 43, 0]]);
+  m.scatter('rock', 90, { on: [G.SAND, G.DIRT], gap: 1 }); m.scatter('cactus', 150, { on: [G.SAND, G.DIRT], gap: 1 }); m.scatter('palm', 40, { on: [G.GRASS], gap: 1 }); m.scatter('bush', 140, { on: [G.SAND, G.DIRT, G.GRASS] }); m.scatter('barrel', 22, { on: [G.SAND, G.CONCRETE] }); m.scatter('crate', 26, { on: [G.SAND, G.CONCRETE] });
+  m.tapes = [{ x: 10, y: 80 }, { x: 246, y: 80 }]; m.sectors = [[[62, 54], [64, 122]], [[122, 80], [134, 80]], [[194, 106], [192, 38]]];
+  return m;
+}
+
 /* ---------------- campaign ---------------- */
 // Each mission builds its own map, then lists what stands on it. Types in `foes`:
 //   [count, x, y, kit, mood]  mood: guard | patrol | hunt
@@ -209,9 +272,11 @@ export const MISSIONS = [
 ];
 for (const ms of MISSIONS) for (const f of ms.foes) if (f[3] === 'smgless') f[3] = 'vanguard';
 
-export const MAPS = { keys, mall, canyon, ridge, boardwalk };
-export const MAP_IDS = Object.keys(MAPS);
-export const MAP_NAMES = { keys: 'Flamingo Keys', mall: 'Dead Mall', canyon: 'Chrome Canyon', ridge: 'Static Ridge', boardwalk: 'Boardwalk Zero' };
+export const MAPS = { keys, mall, canyon, ridge, boardwalk, mile, basin };
+export const BIG_IDS = ['mile', 'basin'], MAP_IDS = Object.keys(MAPS).filter((id) => !BIG_IDS.includes(id));
+export const MAP_NAMES = { keys: 'Flamingo Keys', mall: 'Dead Mall', canyon: 'Chrome Canyon', ridge: 'Static Ridge', boardwalk: 'Boardwalk Zero', mile: 'Magenta Mile', basin: 'Afterglow Basin' };
+/** Which maps a mode can be played on. */
+export const mapsFor = (mode) => (MODES[mode]?.big ? BIG_IDS : MAP_IDS);
 
 /** Build any map by id: 'keys', or 'op:3' for the fourth campaign mission. */
 export function buildMap(id) {

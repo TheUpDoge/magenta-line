@@ -15,7 +15,7 @@ export function fitMap(map, mode) {
 const centre = (pts) => ({ x: pts.reduce((a, p) => a + p[0], 0) / pts.length, y: pts.reduce((a, p) => a + p[1], 0) / pts.length });
 
 class Mode {
-  constructor(id, w) { this.id = id; this.w = w; this.map = w.map; this.left = (w.opts.minutes || MODES[id].minutes || 60) * 60; this.score = [0, 0]; this.towers = []; this.respawnDelay = 5; this.reinforce = true; this.guardBases = true; fitMap(w.map, id); w.nav.dirty = true; }
+  constructor(id, w) { this.id = id; this.w = w; this.map = w.map; this.left = (w.opts.minutes || MODES[id].minutes || 60) * 60; this.score = [0, 0]; this.towers = []; this.respawnDelay = 5; this.reinforce = true; this.guardBases = true; fitMap(w.map, id); }
   init() {}
   canRespawn() { return true; }
   base(team) { const b = this.map.bases[team], m = this.map, a = Math.atan2(m.h / 2 - b.y, m.w / 2 - b.x); return { x: b.x + Math.cos(a) * 5, y: b.y + Math.sin(a) * 5 }; }
@@ -23,7 +23,7 @@ class Mode {
   spawns(team, pid) {
     const out = [{ id: 'base', name: 'Base', ...this.base(team) }];
     for (const t of this.towers) if (t.own === team && !t.hot && (this.id !== 'longwave' || t.sup >= 9)) out.push({ id: 't' + t.i, name: t.name, x: t.x, y: t.y });
-    for (const v of this.w.vehicles) if (VEHICLES[v.type].spawn && v.team === team && v.seats.some(Boolean) && !v.carried) out.push({ id: 'v' + v.id, name: 'Tour Bus', x: v.x, y: v.y });
+    for (const v of this.w.vehicles) if (VEHICLES[v.type].spawn && v.team === team && v.seats.some(Boolean) && !v.carried && (v.alt < 0.5 || this.map.groundAt(v.x, v.y) !== G.DEEP)) out.push({ id: 'v' + v.id, name: VEHICLES[v.type].name, x: v.x, y: v.y });
     for (const q of this.w.deploys) if (q.type === 'beacon' && q.pid === pid) out.push({ id: 'b' + q.id, name: 'Your beacon', x: q.x, y: q.y });
     return out;
   }
@@ -34,12 +34,13 @@ class Mode {
       const to = g || foe; let bd = 1e9; for (const s of list) { const d = hyp(s.x - to.x, s.y - to.y) + (p.bot != null ? this.w.rng.range(0, 25) : 0); if (d < bd) { bd = d; pick = s; } }
       if (p.bot == null && list.length > 1 && this.id === 'breach') pick = list[0];
     }
-    const a = this.w.rng.next() * 6.28, at = this.map.freeSpot(pick.x + Math.cos(a) * 2.5, pick.y + Math.sin(a) * 2.5); at.id = pick.id; return at;
+    const a = this.w.rng.next() * 6.28, at = this.map.freeSpot(pick.x + Math.cos(a) * 2.5, pick.y + Math.sin(a) * 2.5); at.id = pick.id; if (pick.id[0] === 'v' && this.w.vById.get(+pick.id.slice(1))?.alt > 0.5) at.chute = 1.3; return at;
   }
   clock(dt) { this.left -= dt; return this.left <= 0; }
   leader() { return this.score[0] === this.score[1] ? -1 : this.score[0] > this.score[1] ? 0 : 1; }
   status() { return { id: this.id, left: Math.max(0, Math.round(this.left)), s: this.score.map((v) => Math.max(0, Math.ceil(v))) }; }
-  reward(team, x, y, r, score, tokens) { this.w.around(x, y, r, (s) => { const p = this.w.cred(s.pid); if (s.team === team && p && p.lead === s.id) { p.score += score; p.tokens = Math.min(9999, p.tokens + tokens); } }); }
+  /** Everyone on that side standing there gets the credit, on foot or in something. */
+  reward(team, x, y, r, key, say = '') { const w = this.w, got = new Set(); for (const p of w.players.values()) { const s = p.team === team && w.lead(p); if (!s || hyp(s.x - x, s.y - y) > r) continue; const c = w.cred(p.id); if (got.has(c.id)) continue; got.add(c.id); w.award(c, key, 1, { say }); } }
 
   /* Relay towers, shared by Signal War and Long Wave. */
   setTowers() { this.towers = this.map.towers.map((t, i) => ({ i, name: t.name, x: t.x, y: t.y, r: t.r, own: -1, val: 0, sup: 0, hot: false })); }
@@ -53,7 +54,7 @@ class Mode {
       const was = t.own;
       if (t.own === 0 && t.val >= 0) t.own = -1; else if (t.own === 1 && t.val <= 0) t.own = -1;
       if (t.val <= -1 && t.own !== 0) t.own = 0; else if (t.val >= 1 && t.own !== 1) t.own = 1;
-      if (t.own !== was) { this.w.ev('t', t.i, t.own, was); if (t.own >= 0) { t.sup = 30; this.reward(t.own, t.x, t.y, t.r + 1, 200, 60); } }
+      if (t.own !== was) { this.w.ev('t', t.i, t.own, was); if (t.own >= 0) { t.sup = 30; this.reward(t.own, t.x, t.y, t.r + 1, 'capture', t.name); this.onTower?.(t); } else this.reward(1 - was, t.x, t.y, t.r + 1, 'clear', t.name); }
     }
   }
   held(team) { return this.towers.filter((t) => t.own === team).length; }
@@ -74,6 +75,22 @@ class Signal extends Mode {
   status() { return { ...super.status(), max: this.max, tw: this.towerStatus() }; }
 }
 
+/* The big one. Same bandwidth as Signal War, but one tower at a time is on the air and counts for three. */
+class Spectrum extends Signal {
+  init() { this.setTowers(); const n = this.w.opts.tickets || 800; this.score = [n, n]; this.max = n; this.respawnDelay = 6; this.reinEvery = 11; this.air = -1; this.airT = 50; }
+  worth(team) { let n = 0; for (const t of this.towers) if (t.own === team) n += t.i === this.air ? 3 : 1; return n; }
+  tick(dt) {
+    this.stepTowers(dt); this.airT -= dt;
+    if (this.airT <= 0) { const t = this.towers[this.air]; if (t?.own >= 0) this.reward(t.own, t.x, t.y, t.r + 1, 'onair', t.name); this.air = this.w.rng.pick(this.towers.filter((q) => q.i !== this.air)).i; this.airT = 110; this.w.ev('air', this.air); }
+    const d = this.worth(0) - this.worth(1); if (d) this.score[d > 0 ? 1 : 0] -= Math.abs(d) * 0.2 * dt;
+    if (this.score[0] <= 0) this.w.end(1, 'Flamingo ran out of bandwidth'); else if (this.score[1] <= 0) this.w.end(0, 'Tide ran out of bandwidth');
+    else if (this.clock(dt)) this.w.end(this.leader(), 'Time is up');
+  }
+  onTower(t) { if (t.i === this.air) this.reward(t.own, t.x, t.y, t.r + 1, 'onair', t.name); }
+  goals(team) { const g = this.towerGoals(team); if (this.air >= 0) g[this.air].w *= this.towers[this.air].own === team ? 3 : 1.8; return g; }
+  status() { return { ...super.status(), air: this.air, at: Math.ceil(this.airT) }; }
+}
+
 class LongWave extends Mode {
   init() {
     this.setTowers(); this.respawnDelay = 6; this.guardBases = false; this.killPay = 8;
@@ -82,14 +99,14 @@ class LongWave extends Mode {
   }
   tick(dt) {
     this.stepTowers(dt);
-    for (const p of this.w.players.values()) if (!p.unit) p.tokens = Math.min(9999, p.tokens + (1.2 + 0.75 * this.held(p.team)) * dt);
+    for (const p of this.w.players.values()) if (!p.unit) this.w.pay(p, (1.2 + 0.75 * this.held(p.team)) * dt);
     for (const t of this.towers) if (t.own >= 0) {
       t.sup = Math.min(100, t.sup + 0.3 * dt);
-      if (this.w.tick % 15 === 0 && t.sup > 1 && !t.hot) this.w.around(t.x, t.y, t.r, (s) => { if (s.team === t.own) { s.hp = Math.min(s.max, s.hp + 4); s.altT += 2; const p = this.w.players.get(s.pid); if (p && p.lead === s.id) p.scrap = Math.min(100, p.scrap + 4); } });
+      if (this.w.tick % 15 === 0 && t.sup > 1 && !t.hot) this.w.around(t.x, t.y, t.r, (s) => { if (s.team === t.own) { s.hp = Math.min(s.max, s.hp + 4); s.altT += 2; const p = this.w.players.get(s.pid); if (p && p.lead === s.id) this.w.salvage(p, 4); } });
     }
     for (const v of this.w.vehicles) if (v.type === 'hauler' && v.seats.some(Boolean) && !v.carried) {
       const b = this.map.bases[v.team]; if (hyp(b.x - v.x, b.y - v.y) < 17) v.sup = Math.min(60, v.sup + 14 * dt);
-      else for (const t of this.towers) if (t.own === v.team && v.sup > 0 && t.sup < 100 && hyp(t.x - v.x, t.y - v.y) < t.r + 4) { const q = Math.min(18 * dt, v.sup, 100 - t.sup); v.sup -= q; t.sup += q; const s = this.w.byId.get(v.seats[0]), p = s && this.w.cred(s.pid); if (p) { p.tokens += q * 1.4; p.score += q * 3; } }
+      else for (const t of this.towers) if (t.own === v.team && v.sup > 0 && t.sup < 100 && hyp(t.x - v.x, t.y - v.y) < t.r + 4) { const q = Math.min(18 * dt, v.sup, 100 - t.sup); v.sup -= q; t.sup += q; const s = this.w.byId.get(v.seats[0]), p = s && this.w.cred(s.pid); if (p) { this.w.pay(p, q * 1.4); this.w.tally(p, 'supply', q, 10); } }
     }
     this.score = this.hq.map((q) => Math.max(0, (q.hp / q.max) * 100));
     if (this.clock(dt)) this.w.end(this.leader(), 'Time is up: the healthier headquarters wins');
@@ -140,8 +157,8 @@ class Breach extends Mode {
     for (const l of this.live()) {
       let who = null; this.w.around(l.x, l.y, 2.8, (s) => { if (s.using && s.stun <= 0 && (s.team === 0 ? l.st === 0 : l.st === 1)) who = s; });
       l.prog = who ? l.prog + dt / (who.team ? 4 : 3) : Math.max(0, l.prog - dt);
-      if (l.prog >= 1) { l.prog = 0; l.st = l.st ? 0 : 1; l.fuse = 22; this.w.ev('u', this.links.indexOf(l), l.st); this.reward(who.team, l.x, l.y, 5, 250, 80); }
-      if (l.st === 1) { l.fuse -= dt; if (l.fuse <= 0) { l.st = 2; this.score[1]--; this.w.explode(l.x, l.y, 'demo', { pid: -1, team: 0 }); this.w.ev('u', this.links.indexOf(l), 2); this.reward(0, l.x, l.y, 20, 200, 60); } }
+      if (l.prog >= 1) { l.prog = 0; l.st = l.st ? 0 : 1; l.fuse = 22; this.w.ev('u', this.links.indexOf(l), l.st); this.reward(who.team, l.x, l.y, 5, who.team ? 'pull' : 'plant'); }
+      if (l.st === 1) { l.fuse -= dt; if (l.fuse <= 0) { l.st = 2; this.score[1]--; this.w.explode(l.x, l.y, 'demo', { pid: -1, team: 0 }); this.w.ev('u', this.links.indexOf(l), 2); this.reward(0, l.x, l.y, 20, 'blast'); } }
     }
     if (!this.live().length) { this.stage++; if (this.stage >= this.map.sectors.length) { this.w.end(0, 'Every uplink is down'); return; } this.score[0] += 35; this.w.ev('stage', this.stage); }
     if (this.score[0] <= 0 && !this.live().some((l) => l.st === 1)) this.w.end(1, 'Flamingo ran out of troopers'); else if (this.clock(dt)) this.w.end(1, 'The line held');
@@ -158,13 +175,13 @@ class TapeRun extends Mode {
       if (t.st === 1) {
         const s = this.w.byId.get(t.by); if (!s || s.hp <= 0) { this.drop(t); continue; }
         t.x = s.x; t.y = s.y; s.spot = 1; const own = this.tapes[s.team];
-        if (hyp(own.hx - s.x, own.hy - s.y) < 2) { s.carry = 0; this.home(t); this.score[s.team]++; const p = this.w.cred(s.pid); if (p) { p.score += 500; p.tokens += 200; p.caps = (p.caps || 0) + 1; } this.w.ev('tape', 'score', s.team, s.name); if (this.score[s.team] >= this.goal) this.w.end(s.team, 'Three tapes home'); }
+        if (hyp(own.hx - s.x, own.hy - s.y) < 2) { s.carry = 0; this.home(t); this.score[s.team]++; this.w.award(this.w.cred(s.pid), 'home'); this.w.ev('tape', 'score', s.team, s.name); if (this.score[s.team] >= this.goal) this.w.end(s.team, 'Three tapes home'); }
         continue;
       }
       if (t.st === 2) { t.t -= dt; if (t.t <= 0) { this.home(t); this.w.ev('tape', 'back', t.team, ''); } }
       this.w.around(t.x, t.y, 1.3, (s) => {
         if (s.chute > 0 || t.st === 1) return;
-        if (s.team !== t.team) { t.st = 1; t.by = s.id; s.carry = 1; s.jet = 0; this.w.ev('tape', 'taken', t.team, s.name); } else if (t.st === 2) { this.home(t); const p = this.w.cred(s.pid); if (p) { p.score += 150; p.tokens += 40; } this.w.ev('tape', 'back', t.team, s.name); }
+        if (s.team !== t.team) { t.st = 1; t.by = s.id; s.carry = 1; s.jet = 0; this.w.award(this.w.cred(s.pid), 'steal'); this.w.ev('tape', 'taken', t.team, s.name); } else if (t.st === 2) { this.home(t); this.w.award(this.w.cred(s.pid), 'back'); this.w.ev('tape', 'back', t.team, s.name); }
       });
     }
     if (this.clock(dt)) this.w.end(this.leader(), 'Time is up');
@@ -258,7 +275,7 @@ class Ops extends Mode {
       if (q.hp <= 0 || q.safe) continue;
       if (!q.with) { w.around(q.x, q.y, 2.2, (s) => { if (s.team === 0 && !q.with) { q.with = s.id; w.ev('tech', 'found', r2(q.x), r2(q.y)); } }); continue; }
       let s = w.byId.get(q.with); if (!s) { const alt = w.soldiers.find((o) => o.team === 0); if (!alt) { q.with = 0; continue; } q.with = alt.id; s = alt; }
-      if (hyp(q.x - ex[0], q.y - ex[1]) < 5) { q.safe = true; this.home++; w.dropDeploy(q); w.ev('tech', 'home', r2(q.x), r2(q.y)); continue; }
+      if (hyp(q.x - ex[0], q.y - ex[1]) < 5) { q.safe = true; this.home++; for (const p of w.players.values()) if (p.squad.length) w.award(p, 'tech'); w.dropDeploy(q); w.ev('tech', 'home', r2(q.x), r2(q.y)); continue; }
       const d = hyp(s.x - q.x, s.y - q.y); if (s.veh && d < 4) { q.x = s.x; q.y = s.y; continue; }
       if (d < 2.2) continue;
       if (!q.path || q.pt < w.time) { q.path = this.map.ray(q.x, q.y, s.x, s.y) >= 1 && d < 8 ? [{ x: s.x, y: s.y }] : w.nav.find(q.x, q.y, s.x, s.y) || [{ x: s.x, y: s.y }]; q.pt = w.time + 0.7; }
@@ -290,4 +307,4 @@ class Ops extends Mode {
   }
 }
 
-export function makeMode(id, w) { return new { signal: Signal, longwave: LongWave, breach: Breach, tape: TapeRun, skirmish: Skirmish, ops: Ops }[id](id, w); }
+export function makeMode(id, w) { return new { signal: Signal, spectrum: Spectrum, longwave: LongWave, breach: Breach, tape: TapeRun, skirmish: Skirmish, ops: Ops }[id](id, w); }

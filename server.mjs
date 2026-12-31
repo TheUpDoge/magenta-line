@@ -7,13 +7,13 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer } from 'ws';
-import { Host, cleanOpts, cleanName } from './public/js/shared/host.js';
-import { MAP_IDS, MISSIONS } from './public/js/shared/maps.js';
-import { TICK } from './public/js/shared/defs.js';
+import { Host, cleanOpts, cleanName, seatsFor } from './public/js/shared/host.js';
+import { mapsFor, MISSIONS } from './public/js/shared/maps.js';
+import { TICK, MODES } from './public/js/shared/defs.js';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
-const MAX_ROOMS = 24, MAX_PLAYERS = 16, BREAK = 12;
+const MAX_ROOMS = 24, MAX_BIG = +(process.env.BIG_ROOMS ?? 4), BREAK = 14; // a 64 v 64 room costs as much as several small ones
 
 export const rooms = new Map();
 const newCode = () => { const abc = 'BCDFGHJKLMNPQRSTVWXZ'; let c; do c = Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join(''); while (rooms.has(c)); return c; };
@@ -32,11 +32,11 @@ class Room {
     this.host.step();
     if (this.host.doneT > BREAK) {
       const o = this.opts;
-      if (o.mode === 'ops') { if (this.host.over.winner === 0) o.mission = (o.mission + 1) % MISSIONS.length; o.map = 'op:' + o.mission; } else o.map = MAP_IDS[(MAP_IDS.indexOf(o.map) + 1) % MAP_IDS.length];
+      if (o.mode === 'ops') { if (this.host.over.winner === 0) o.mission = (o.mission + 1) % MISSIONS.length; o.map = 'op:' + o.mission; } else { const maps = mapsFor(o.mode); o.map = maps[(maps.indexOf(o.map) + 1) % maps.length]; }
       this.start();
     }
   }
-  info() { return { code: this.code, mode: this.opts.mode, map: this.opts.map, mission: this.opts.mission, players: this.members.size, max: this.opts.mode === 'ops' ? 4 : MAX_PLAYERS }; }
+  info() { return { code: this.code, mode: this.opts.mode, map: this.opts.map, mission: this.opts.mission, players: this.members.size, max: seatsFor(this.opts) }; }
 }
 const listing = () => [...rooms.values()].filter((r) => r.pub && r.members.size).map((r) => r.info());
 
@@ -66,8 +66,8 @@ wss.on('connection', (ws) => {
     if (m.t === 'create' || m.t === 'join' || m.t === 'quick') {
       if (room) return; let r = null;
       if (m.t === 'join') { r = rooms.get(String(m.code || '').toUpperCase()); if (!r) return say({ t: 'err', m: 'No room with that code' }); }
-      else if (m.t === 'quick') r = [...rooms.values()].filter((q) => q.pub && q.members.size && q.opts.mode !== 'ops' && q.members.size < MAX_PLAYERS).sort((a, b) => b.members.size - a.members.size)[0];
-      if (!r) { if (rooms.size >= MAX_ROOMS) return say({ t: 'err', m: 'The server is full. Try again in a minute.' }); r = new Room(m.opts || {}, m.pub !== false); }
+      else if (m.t === 'quick') r = [...rooms.values()].filter((q) => q.pub && q.members.size && q.opts.mode !== 'ops' && q.members.size < seatsFor(q.opts)).sort((a, b) => b.members.size - a.members.size)[0];
+      if (!r) { if (rooms.size >= MAX_ROOMS) return say({ t: 'err', m: 'The server is full. Try again in a minute.' }); const o = cleanOpts(m.opts || {}); if (MODES[o.mode].big && [...rooms.values()].filter((q) => MODES[q.opts.mode].big).length >= MAX_BIG) return say({ t: 'err', m: 'All the big battlefields are busy. Join one, or try a smaller mode.' }); r = new Room(o, m.pub !== false); }
       if (r.members.size >= r.info().max) return say({ t: 'err', m: 'That room is full' });
       room = r; r.add(ws, info); return;
     }

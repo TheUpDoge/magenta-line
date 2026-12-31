@@ -3,7 +3,7 @@
 import { RNG, hyp, clamp } from '../shared/util.js';
 
 const SCALE = [0, 2, 3, 5, 7, 8, 10], hz = (n) => 440 * 2 ** ((n - 69) / 12);
-const MOODS = { menu: [45, 92, 11], keys: [45, 104, 21], mall: [41, 98, 37], canyon: [43, 108, 52], ridge: [40, 94, 63], boardwalk: [48, 112, 74], op: [44, 102, 85] };
+const MOODS = { menu: [45, 92, 11], keys: [45, 104, 21], mall: [41, 98, 37], canyon: [43, 108, 52], ridge: [40, 94, 63], boardwalk: [48, 112, 74], mile: [45, 116, 97], basin: [42, 104, 128], op: [44, 102, 85] };
 
 export class Audio {
   constructor(settings) { this.set = settings; this.ear = { x: 0, y: 0 }; this.recent = new Map(); this.heat = 0; this.voices = 0; }
@@ -60,7 +60,7 @@ export class Audio {
 
 const gun = (f, len, body, bite = 1) => (a, g, t) => { a.n(g, t, len, 0.5 * bite, 'bandpass', f, f * 0.35, 0.7); a.o(g, t, len * 0.8, 0.4, 'square', body, body * 0.35); a.n(g, t, 0.018, 0.35, 'highpass', 5000, 4000); return len; };
 const SOUNDS = {
-  rifle: gun(2100, 0.11, 190), smg: gun(2700, 0.075, 240, 0.8), dmr: gun(1500, 0.24, 130, 1.4), lmg: gun(1500, 0.12, 150, 1.1), auto: gun(900, 0.17, 100, 1.4),
+  hush: gun(900, 0.06, 420, 0.4), rifle: gun(2100, 0.11, 190), smg: gun(2700, 0.075, 240, 0.8), dmr: gun(1500, 0.24, 130, 1.4), lmg: gun(1500, 0.12, 150, 1.1), auto: gun(900, 0.17, 100, 1.4),
   shotgun: (a, g, t) => { a.n(g, t, 0.26, 0.9, 'lowpass', 3200, 260); a.o(g, t, 0.16, 0.5, 'triangle', 170, 50); return 0.3; },
   cannon: (a, g, t) => { a.n(g, t, 0.5, 1, 'lowpass', 2200, 90); a.o(g, t, 0.45, 0.9, 'sine', 150, 32); return 0.55; },
   flame: (a, g, t) => { a.n(g, t, 0.18, 0.3, 'bandpass', 700, 1300, 0.5); return 0.2; },

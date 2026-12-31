@@ -6,7 +6,7 @@ import { KITS, VEHICLES, B } from './defs.js';
 
 export const SOLDIER_R = 0.36;
 
-/** s needs x,y,vx,vy,en,jet,kit,stun,carry. inp: mx,my,b. */
+/** s needs x,y,vx,vy,en,jet,kit,stun,carry,perk. inp: mx,my,b. */
 export function moveSoldier(map, s, inp, dt) {
   const kit = KITS[s.kit];
   let mx = inp.mx, my = inp.my; const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; }
@@ -17,10 +17,10 @@ export function moveSoldier(map, s, inp, dt) {
   let sp = kit.speed;
   if (s.stun > 0) sp *= 0.35;
   if (!air) { if (g === G.DEEP) sp *= 0.42; else if (g === G.SHALLOW) sp *= 0.72; else if (g === G.ROAD) sp *= 1.06; }
-  if (s.carry) sp *= 0.88;
+  if (s.carry) sp *= 0.88; if (s.perk === 'hightops') sp *= 1.06;
   s.sprint = false;
   if (inp.b & B.SPRINT && m > 0.2 && s.en > 1 && !air && g !== G.DEEP) { sp *= 1.42; s.en = Math.max(0, s.en - 24 * dt); s.sprint = true; }
-  else s.en = Math.min(100, s.en + (m > 0.2 ? 13 : 20) * dt);
+  else s.en = Math.min(100, s.en + (m > 0.2 ? 13 : 20) * (s.perk === 'aerobics' ? 1.5 : 1) * dt);
   if (air) { sp = 11; s.jet = Math.max(0, s.jet - dt); }
   // Ice: slow to start, slow to stop.
   const k = 1 - Math.exp(-(air ? 7 : g === G.ICE ? 2.4 : 16) * dt);
@@ -52,7 +52,7 @@ export function moveVehicle(map, v, inp, dt) {
     const top = (v.cargo ? 0.72 : 1) * (d.fly || d.speed);
     const up = flying(d, v) && (on || (v.stun > 0 && v.alt > 0.5)) ? 1 : 0;
     v.alt = clamp(v.alt + (up ? 1.1 : -0.55) * dt, 0, 1);
-    if (v.alt > 0.4) { const k = 1 - Math.exp(-1.7 * dt); v.vx += (mx * m * top - v.vx) * k; v.vy += (my * m * top - v.vy) * k; if (on) v.ang = turnTo(v.ang, aim, d.turn * dt); }
+    if (v.alt > 0.4) { const k = 1 - Math.exp(-1.7 * dt); v.vx += (mx * m * top - v.vx) * k; v.vy += (my * m * top - v.vy) * k; if (on && (d.guns[0].seat === 0 || m > 0.05)) v.ang = turnTo(v.ang, d.guns[0].seat === 0 ? aim : Math.atan2(my, mx), d.turn * dt); }
     else { v.vx *= Math.exp(-3 * dt); v.vy *= Math.exp(-3 * dt); }
     v.tur = v.ang;
   } else if (d.drive === 'walk') {

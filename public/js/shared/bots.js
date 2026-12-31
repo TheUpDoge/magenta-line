@@ -3,20 +3,24 @@
 // frame a player sends, so bots can never do anything a person could not.
 import { hyp, clamp, angDiff } from './util.js';
 import { G } from './map.js';
-import { B, WEAPONS, KITS, VEHICLES, DEPLOYS, SKILLS, UNITS } from './defs.js';
+import { B, WEAPONS, VEHICLES, DEPLOYS, SKILLS, UNITS } from './defs.js';
 import { vehicleMode, flying } from './move.js';
 
 const TARGETS = new Set(['turret', 'guard', 'den', 'core', 'hq', 'beacon']);
-const RIDES = new Set(['buggy', 'hauler', 'skimmer']);
+const RIDES = new Set(['buggy', 'hauler', 'skimmer', 'scoot']);
+const PIERCE = new Set(['rocket', 'bside', 'emp', 'subwoof', 'boommic']);
 
 export class Brains {
-  constructor(w) { this.w = w; this.budget = 0; }
+  constructor(w) { this.w = w; this.dt = 1 / 30; }
+  /** On the big maps, squads far from every person think less often. What they last decided still
+      stands in between, so nobody pauses; it only makes them a little slower to notice things. */
+  pace(p, eyes) { let near = 1e9; for (const e of eyes) near = Math.min(near, hyp(e.x - p.eye.x, e.y - p.eye.y)); return near < 42 ? 1 : near < 75 ? 2 : 3; }
   think(dt) {
-    const w = this.w; this.budget = 4; this.dt = dt;
-    for (const p of [...w.players.values()]) if (p.bot != null) this.commander(p);
+    const w = this.w, eyes = []; if (w.big) for (const p of w.players.values()) if (p.bot == null) eyes.push(p.eye);
+    for (const p of [...w.players.values()]) { p.pace = w.big ? this.pace(p, eyes) : 1; this.dt = dt * p.pace; if (p.bot != null && (w.tick + p.id) % p.pace === 0) this.commander(p); }
     for (const s of [...w.soldiers]) {
       if (!w.byId.has(s.id) || s.chute > 0) continue;
-      const p = w.players.get(s.pid);
+      const p = w.players.get(s.pid); if (p && (w.tick + s.id) % p.pace) continue; this.dt = p ? dt * p.pace : dt;
       if (!p) this.garrison(s); else if (p.lead !== s.id) this.follower(s, p); else if (p.bot == null) this.scan(s, 26);
     }
   }
@@ -26,11 +30,11 @@ export class Brains {
   scan(s, reach) {
     const w = this.w, a = s.ai;
     if (a.tgt && (!(a.tgt.hp > 0) || (a.tgt.seats && (!a.tgt.seats.some(Boolean) || a.tgt.team === s.team)) || (a.tgt.kit && !w.byId.has(a.tgt.id)) || a.tgt.veh)) a.tgt = null;
-    if ((w.tick + s.id) % 8) return a.tgt;
-    const v = s.veh && w.vById.get(s.veh), x = s.x, y = s.y, up = v && v.alt > 0.5, K = KITS[s.kit], armed = v ? true : K.alt === 'rocket' || K.alt === 'emp' || WEAPONS[s.wpn].at > 1;
+    if (a.look > w.tick) return a.tgt; a.look = w.tick + 7 + (s.id & 1);
+    const v = s.veh && w.vById.get(s.veh), x = s.x, y = s.y, up = v && v.alt > 0.5, armed = v ? true : PIERCE.has(s.altW) || WEAPONS[s.wpn].at > 1;
     let best = null, bs = 1e9;
     w.around(x, y, reach, (o, d) => {
-      if (o.team === s.team || o.chute > 0) return; let sc = d * (o.id === a.tgt?.id ? 0.75 : 1) * (o.carry ? 0.5 : 1); if (sc >= bs) return;
+      if (o.team === s.team || o.chute > 0 || (o.cloak > 0 && d > 7)) return; let sc = d * (o.id === a.tgt?.id ? 0.75 : 1) * (o.carry ? 0.5 : 1); if (sc >= bs) return;
       if (up ? false : !w.map.sees(x, y, o.x, o.y) || w.smoked(s, o)) return; bs = sc; best = o;
     });
     for (const o of w.vehicles) { if (o.team === s.team || !o.seats.some(Boolean) || o.carried) continue; const d = hyp(o.x - x, o.y - y); if (d > reach * 1.15) continue; const sc = d * (armed ? 0.7 : VEHICLES[o.type].armor < 0.2 ? 2.2 : 1.2) * (o === a.tgt ? 0.75 : 1); if (sc < bs && (o.alt > 0.5 || up || w.map.sees(x, y, o.x, o.y))) { bs = sc; best = o; } }
@@ -52,16 +56,19 @@ export class Brains {
     return d;
   }
   extras(s, inp, d) {
-    const w = this.w, a = s.ai, t = a.tgt, K = KITS[s.kit], K2 = this.skill(s); if (s.gcd > 0 && s.alt <= 0 && !s.special) return;
+    const w = this.w, a = s.ai, t = a.tgt, K2 = this.skill(s); if (s.gcd > 0 && s.alt <= 0 && !s.special) return;
     if (t && w.time - a.seen > K2.react * 1.6 && !(a.altT > w.time)) {
-      const veh = !!t.seats || TARGETS.has(t.type), alt = s.special ? s.special.w : K.alt; let use = false;
-      if (alt === 'rocket') use = d > 5 && d < 36 && (veh || w.rng.chance(0.12)); else if (alt === 'emp') use = !!t.seats && d < 16;
+      const veh = !!t.seats || TARGETS.has(t.type), alt = s.special ? s.special.w : s.altW; let use = false;
+      if (alt === 'rocket' || alt === 'bside') use = d > 5 && d < 36 && (veh || w.rng.chance(0.12)); else if (alt === 'boommic') use = d > 5 && d < 22; else if (alt === 'subwoof') use = d > 9 && d < 29 && !(t.seats && t.alt > 0.5);
+      else if (alt === 'aloe') { use = s.hp < s.max * 0.55; if (use) { inp.ax = s.x + 1; inp.ay = s.y; } } else if (alt === 'flare') use = d > 10 && d < 25 && w.rng.chance(0.2); else if (alt === 'smoke') use = s.hp < s.max * 0.5 && w.rng.chance(0.4); else if (alt === 'emp') use = !!t.seats && d < 16;
       else if (alt === 'charge') use = veh && d < 4; else if (alt === 'windup') use = d < 18; else if (alt === 'disco') use = d < 20 && d > 5; else use = d > 5.5 && d < 17 && !(t.seats && t.alt > 0.5);
       a.altT = w.time + (use ? 6 : 1.2) + w.rng.next() * 4; if (use && w.rng.chance(veh ? 0.95 : K2.nade)) inp.b |= B.ALT;
     }
-    if (s.gcd <= 0 && (w.tick + s.id) % 20 === 0) {
-      const g = K.gadget, hurt = s.hp < s.max * 0.55; let go = false;
+    if (s.gcd <= 0 && !(a.gad > w.tick)) {
+      a.gad = w.tick + 20; const g = s.gad, hurt = s.hp < s.max * 0.55; let go = false;
       if (g === 'medkit') { go = hurt; if (!go) w.around(s.x, s.y, 5, (o) => { if (o.team === s.team && o.hp < o.max * 0.5) go = true; }); }
+      else if (g === 'stim') go = hurt; else if (g === 'encore') { const p = w.players.get(s.pid); go = !!p && p.squad.length < w.opts.squad; } else if (g === 'roadcase') go = !!t && d > 9 && d < 26 && w.rng.chance(0.3); else if (g === 'cloak') go = hurt || (!t && w.rng.chance(0.02));
+      else if (g === 'station') go = w.vehicles.some((v) => v.team === s.team && v.hp < VEHICLES[v.type].hp * 0.7 && hyp(v.x - s.x, v.y - s.y) < 7);
       else if (g === 'smoke') go = hurt && t && w.rng.chance(0.5); else if (g === 'turret') go = !!t && d < 20 && d > 7; else if (g === 'ammo') go = s.alt === 0 || (t && w.rng.chance(0.15)); else if (g === 'scanner') go = !!t || w.rng.chance(0.05);
       else if (g === 'mine') go = a.still > 2 && w.rng.chance(0.3); else if (g === 'jet') go = s.en > 80 && t && (hurt || w.rng.chance(0.06)) && w.map.groundAt(s.x, s.y) !== G.DEEP;
       if (go) inp.b |= B.GADGET;
@@ -74,10 +81,12 @@ export class Brains {
     const w = this.w, a = s.ai, d = hyp(x - s.x, y - s.y);
     if (d < stop) { inp.mx = inp.my = 0; a.path = null; a.still = (a.still || 0) + this.dt; return d; } a.still = 0;
     const moved = !a.path || hyp((a.px ?? x) - x, (a.py ?? y) - y) > 2.5 + d * 0.12;
-    if ((moved || a.pt < w.time) && !(a.wait > w.time)) {
-      if (d < 7 && w.nav.walkLine(s, { x, y }, 0, 1)) { a.path = [{ x, y }]; a.pt = w.time + 1.2; }
-      else if (this.budget > 0) { this.budget--; a.path = w.nav.find(s.x, s.y, x, y) || [{ x, y }]; a.pt = w.time + 5 + w.rng.next() * 3; }
-      a.px = x; a.py = y;
+    if ((moved || a.pt < w.time) && !a.asked) {
+      if (d < 7 && w.nav.walkLine(s, { x, y }, 0, 1)) { a.path = [{ x, y }]; a.pt = w.time + 1.2; a.px = x; a.py = y; }
+      else { a.asked = true; w.nav.ask(s, x, y, 0, 1, w.big && s.pid >= 0 ? s.pid * 131 + 7 : 0, (P) => {
+        a.asked = false; a.px = x; a.py = y; a.path = P || [{ x, y }]; a.pt = w.time + 5 + w.rng.next() * 3 + Math.min(14, d * 0.12);
+        while (a.path.length > 1 && w.nav.walkLine(s, a.path[1], 0, 1)) a.path.shift(); // we kept walking while we waited
+      }); }
     }
     const P = a.path || [{ x, y }]; while (P.length > 1 && hyp(P[0].x - s.x, P[0].y - s.y) < 0.55) P.shift();
     const n = P[0], l = hyp(n.x - s.x, n.y - s.y) || 1; inp.mx = (n.x - s.x) / l; inp.my = (n.y - s.y) / l;
@@ -121,7 +130,7 @@ export class Brains {
       if (dl > 16 || (dl > 5 && w.map.ray(s.x, s.y, spot.x, spot.y) < 1)) this.walk(s, inp, L.x, L.y, { stop: 2, sprint: true });
       else {
         const ang = L.ang + Math.PI + (i - 2) * 0.95, gx = still ? L.x + Math.cos(ang) * 2.3 : spot.x, gy = still ? L.y + Math.sin(ang) * 2.3 : spot.y, dg = hyp(gx - s.x, gy - s.y);
-        if (dg > (still ? 0.8 : 0.45)) { const m = Math.min(1, dg / 1.2); if (still && w.map.at(gx, gy)) return; inp.mx = ((gx - s.x) / dg) * m; inp.my = ((gy - s.y) / dg) * m; if (dl > 5.5 && s.en > 15) inp.b |= B.SPRINT; if (L.jet > 0 && KITS[s.kit].gadget === 'jet') inp.b |= B.GADGET; }
+        if (dg > (still ? 0.8 : 0.45)) { const m = Math.min(1, dg / 1.2); if (still && w.map.at(gx, gy)) return; inp.mx = ((gx - s.x) / dg) * m; inp.my = ((gy - s.y) / dg) * m; if (dl > 5.5 && s.en > 15) inp.b |= B.SPRINT; if (L.jet > 0 && s.gad === 'jet') inp.b |= B.GADGET; }
         if (!a.tgt && !copy) { inp.ax = s.x + Math.cos(L.ang) * 9; inp.ay = s.y + Math.sin(L.ang) * 9; }
       }
     }
@@ -152,7 +161,9 @@ export class Brains {
   drive(s, v, inp, x, y) {
     const w = this.w, a = s.ai, d = VEHICLES[v.type], mode = vehicleMode(d, v), dist = hyp(x - v.x, y - v.y);
     if (flying(d, v)) { const l = dist || 1; inp.mx = (x - v.x) / l; inp.my = (y - v.y) / l; return dist; }
-    if (!a.vp || a.vid !== v.id || hyp(a.vx - x, a.vy - y) > 5 || a.vt < w.time) { if (this.budget > 0) { this.budget -= 2; a.vp = w.nav.find(v.x, v.y, x, y, mode, 2) || [{ x, y }]; a.vid = v.id; a.vx = x; a.vy = y; a.vt = w.time + 7 + w.rng.next() * 3; } else if (!a.vp) return dist; }
+    if (a.vid !== v.id) a.vp = null;
+    if ((!a.vp || hyp(a.vx - x, a.vy - y) > 5 || a.vt < w.time) && !a.vask) { a.vask = true; const id = v.id; w.nav.ask(s, x, y, mode, 2, w.big ? s.pid * 131 + 7 : 0, (P) => { a.vask = false; if (s.veh !== id) return; a.vp = P || [{ x, y }]; a.vid = id; a.vx = x; a.vy = y; a.vt = w.time + 7 + w.rng.next() * 3 + dist * 0.08; }); }
+    if (!a.vp) return dist;
     const P = a.vp; while (P.length > 1 && hyp(P[0].x - v.x, P[0].y - v.y) < 2.4) P.shift();
     const n = P[0], l = hyp(n.x - v.x, n.y - v.y) || 1; let mx = (n.x - v.x) / l, my = (n.y - v.y) / l;
     if (!(a.vct > w.time)) { if (a.vcx !== undefined && hyp(a.vcx - v.x, a.vcy - v.y) < 0.8 && v.stun <= 0) { a.stuck = (a.stuck || 0) + 1; a.back = w.time + 1.1; a.ba = v.ang + Math.PI + w.rng.range(-0.7, 0.7); a.vt = 0; } else a.stuck = Math.max(0, (a.stuck || 0) - 0.5); a.vcx = v.x; a.vcy = v.y; a.vct = w.time + 1.5; }
@@ -169,7 +180,7 @@ export class Brains {
     for (const g of list) {
       const d = s ? hyp(g.x - s.x, g.y - s.y) : 40; let pals = 0;
       for (const o of w.players.values()) if (o !== p && o.team === p.team && o.ai.goal && hyp(o.ai.goal.x - g.x, o.ai.goal.y - g.y) < 6) pals++;
-      const same = cur && cur.k === g.k && hyp(cur.x - g.x, cur.y - g.y) < 6, sc = (g.w * 60) / (22 + d) * (same ? 1.5 : w.rng.range(0.6, 1.3)) / (1 + pals * 0.35);
+      const same = cur && cur.k === g.k && hyp(cur.x - g.x, cur.y - g.y) < 6, sc = (g.w * 60) / ((w.big ? 55 : 22) + d) * (same ? 1.5 : w.rng.range(0.6, 1.3)) / (1 + pals * 0.35);
       if (sc > bs) { bs = sc; best = g; }
     }
     return best;
@@ -185,13 +196,14 @@ export class Brains {
     const W = WEAPONS[s.wpn], dg = hyp(g.x - s.x, g.y - s.y);
     this.scan(s, Math.min(36, W.range + 5)); const d = this.fight(s, inp, W.speed, W.range); this.extras(s, inp, d);
     if (this.board(p, s, inp, g, dg)) return;
+    if (w.big && !s.carry && dg > 75 && p.tokens >= 250 && !s.ai.tgt && !(a.taxi > w.time)) { a.taxi = w.time + 40; const b = w.map.bases[p.team]; if (hyp(b.x - s.x, b.y - s.y) > 30 && w.rng.chance(0.5)) w.callIn(p, 'ride', s.x + 3, s.y); }
     if (g.k === 'use' && dg < 2.2) { inp.b |= B.USE; inp.b &= ~B.FIRE; if (s.ai.tgt && d < 9) inp.b |= B.FIRE; return; }
     if (g.k === 'wreck' && dg < g.r && !(s.ai.tgt && s.ai.tgt !== g.q && d < 16)) {
       const R = (DEPLOYS[g.q.type].big || 1) + 0.4, f = (dg - R) / dg;
-      if (w.map.ray(s.x, s.y, s.x + (g.x - s.x) * f, s.y + (g.y - s.y) * f) >= 1) { inp.ax = g.x; inp.ay = g.y; inp.b |= B.FIRE; const alt = KITS[s.kit].alt; if (s.alt > 0 && (alt === 'rocket' || (alt === 'frag' && dg < 14))) inp.b |= B.ALT; if (alt === 'charge' && s.alt > 0) { if (dg > 3.6) this.walk(s, inp, g.x, g.y, { stop: 3.4 }); else inp.b |= B.ALT; inp.ax = g.x; inp.ay = g.y; } return; }
+      if (w.map.ray(s.x, s.y, s.x + (g.x - s.x) * f, s.y + (g.y - s.y) * f) >= 1) { inp.ax = g.x; inp.ay = g.y; inp.b |= B.FIRE; const alt = s.altW; if (s.alt > 0 && (alt === 'rocket' || alt === 'bside' || alt === 'boommic' || (alt === 'subwoof' && dg > 9) || (alt === 'frag' && dg < 14))) inp.b |= B.ALT; if (alt === 'charge' && s.alt > 0) { if (dg > 3.6) this.walk(s, inp, g.x, g.y, { stop: 3.4 }); else inp.b |= B.ALT; inp.ax = g.x; inp.ay = g.y; } return; }
     }
     if (!(a.pushT > w.time)) { a.pushT = w.time + 2.4; a.push = w.rng.chance(s.carry ? 1 : g.k === 'use' ? 0.75 : 0.5); }
-    if (s.ai.tgt && d < W.range && !a.push && !(dg > g.r && s.ai.tgt.seats && KITS[s.kit].alt !== 'rocket')) { this.dance(s, inp, d); return; }
+    if (s.ai.tgt && d < W.range && !a.push && !(dg > g.r && s.ai.tgt.seats && !PIERCE.has(s.altW))) { this.dance(s, inp, d); return; }
     if (dg > g.r) { this.walk(s, inp, g.x, g.y, { stop: Math.max(0.5, g.r * 0.6), sprint: !s.ai.tgt || s.carry }); return; }
     if (s.ai.tgt) { this.dance(s, inp, d); return; }
     // Holding ground: wander inside it, and dig in now and then.
@@ -203,20 +215,20 @@ export class Brains {
     const w = this.w, a = p.ai; if (s.carry || p.unit) return false;
     if (a.ride) { const v = w.vById.get(a.ride); if (!v || !w.canBoard(s, v) || a.rideT < w.time) { a.ride = 0; a.noride = w.time + 8; return false; } if (hyp(v.x - s.x, v.y - s.y) < VEHICLES[v.type].len * 0.4 + 2.2) { a.ride = 0; a.board = w.time; w.squadEnter(p, s, v); return true; } this.walk(s, inp, v.x, v.y, { stop: 1, sprint: true }); return true; }
     if (dg < 26 || a.noride > w.time || s.ai.tgt || g.k === 'use') return false; a.noride = w.time + 3;
-    let best = null, bs = 24; const fliers = w.vehicles.filter((v) => v.type === 'dragonfly' && v.team === p.team && v.crewed).length;
-    for (const v of w.vehicles) { const d = VEHICLES[v.type]; if (!d.speed || v.unit || v.seats.some(Boolean) || !w.canBoard(s, v) || v.hp < d.hp * 0.3) continue; if (d.air && (fliers || !w.rng.chance(0.3))) continue; if (v.type === 'hauler' && w.mode.id === 'longwave') continue; const q = hyp(v.x - s.x, v.y - s.y) * (RIDES.has(v.type) ? 1 : 0.6); if (q < bs) { bs = q; best = v; } }
+    let best = null, bs = w.big ? 32 : 24; const fliers = w.vehicles.filter((v) => v.type === 'dragonfly' && v.team === p.team && v.crewed).length;
+    for (const v of w.vehicles) { const d = VEHICLES[v.type]; if (!d.speed || v.unit || v.seats.some(Boolean) || !w.canBoard(s, v) || v.hp < d.hp * 0.3) continue; if (d.air && (v.type === 'blimp' ? !w.rng.chance(0.5) : fliers >= (w.big ? 3 : 1) || !w.rng.chance(0.3))) continue; if (v.type === 'scoot' && p.squad.length > 2) continue; if (v.type === 'hauler' && w.mode.id === 'longwave') continue; const q = hyp(v.x - s.x, v.y - s.y) * (RIDES.has(v.type) ? 1 : 0.6); if (q < bs) { bs = q; best = v; } }
     if (best) { a.ride = best.id; a.rideT = w.time + 9; return true; } return false;
   }
   pilot(p, s, inp, g) {
-    const w = this.w, v = w.vById.get(s.veh), a = p.ai, D = VEHICLES[v.type]; if (!v) return;
+    const w = this.w, v = w.vById.get(s.veh), a = p.ai; if (!v) return; const D = VEHICLES[v.type]; if (D.arty) { this.shell(p, s, inp, g, v); return; }
     if (s.seat !== 0) { if (!v.seats[0]) w.switchSeat(s); }
     this.scan(s, 36); const gun = D.guns[0], W = WEAPONS[gun.w], solo = !v.seats[1]; let d = 1e9;
     if (gun.seat === 0 || solo) { d = this.fight(s, inp, W.speed, W.range); if (d < 34 && s.ai.burst && w.time - s.ai.seen > 0.5 && D.guns.length > 1) inp.b |= B.ALT; } if (d > 1e8) { inp.ax = v.x + Math.cos(v.ang) * 9; inp.ay = v.y + Math.sin(v.ang) * 9; }
     if (s.seat !== 0) return;
     const dg = hyp(g.x - v.x, g.y - v.y);
     if (flying(D, v)) {
-      const focus = s.ai.tgt || g, ang = Math.atan2(v.y - focus.y, v.x - focus.x) + 0.5, R = s.ai.tgt ? 15 : 10, tx = clamp(focus.x + Math.cos(ang) * R, 4, w.map.w - 4), ty = clamp(focus.y + Math.sin(ang) * R, 4, w.map.h - 4), l = hyp(tx - v.x, ty - v.y); inp.mx = (tx - v.x) / Math.max(l, 6); inp.my = (ty - v.y) / Math.max(l, 6);
-      if (!s.ai.tgt) { inp.ax = g.x; inp.ay = g.y; } if ((w.time - a.board > 55 && !s.ai.tgt && dg < 16) || v.hp < D.hp * 0.25) { a.noride = w.time + 25; w.squadExit(p, s); } return;
+      const slow = v.type === 'blimp', focus = (!slow && s.ai.tgt) || g, ang = Math.atan2(v.y - focus.y, v.x - focus.x) + 0.5, R = slow ? 6 : s.ai.tgt ? 15 : 10, tx = clamp(focus.x + Math.cos(ang) * R, 4, w.map.w - 4), ty = clamp(focus.y + Math.sin(ang) * R, 4, w.map.h - 4), l = hyp(tx - v.x, ty - v.y); inp.mx = (tx - v.x) / Math.max(l, 6); inp.my = (ty - v.y) / Math.max(l, 6);
+      if (!s.ai.tgt) { inp.ax = g.x; inp.ay = g.y; } if ((!slow && w.time - a.board > 55 && !s.ai.tgt && dg < 16) || v.hp < D.hp * 0.25) { a.noride = w.time + 25; w.squadExit(p, s); } return;
     }
     const wreck = g.k === 'wreck' && dg < 24;
     if ((s.ai.stuck || 0) >= 4 || (v.hp < D.hp * 0.2 && w.time - (v.hurtT || -9) < 2)) { s.ai.stuck = 0; a.noride = w.time + 15; w.squadExit(p, s); return; }
@@ -225,6 +237,14 @@ export class Brains {
     if (s.ai.tgt && d < 22 && !RIDES.has(v.type) && a.push === false) { if (d < 9) { inp.mx = (v.x - s.ai.tgt.x) / d; inp.my = (v.y - s.ai.tgt.y) / d; } return; }
     if (!(a.pushT > w.time)) { a.pushT = w.time + 3; a.push = w.rng.chance(0.6); }
     if (dg > Math.max(2.5, g.r * 0.6)) this.drive(s, v, inp, g.x, g.y);
+  }
+  /** Artillery: park well behind the goal and drop shells on whoever has been seen near it. */
+  shell(p, s, inp, g, v) {
+    const w = this.w, a = p.ai, R = WEAPONS.woof.throwRange, dg = hyp(g.x - v.x, g.y - v.y); if (s.seat !== 0) { if (!v.seats[0]) w.switchSeat(s); return; }
+    if ((s.ai.stuck || 0) >= 4 || v.hp < VEHICLES.woofer.hp * 0.3) { s.ai.stuck = 0; a.noride = w.time + 15; w.squadExit(p, s); return; }
+    if (!(a.lay > w.time)) { a.lay = w.time + 1.6; a.mark = null; let bs = 1e9; for (const o of w.soldiers) { if (o.team === p.team || !(o.spot > 0) || o.chute > 0) continue; const d = hyp(o.x - v.x, o.y - v.y), q = hyp(o.x - g.x, o.y - g.y); if (d < 14 || d > R || q > 34 || q >= bs || w.soldiers.some((f) => f.team === p.team && f.pid === p.id && !f.veh && hyp(f.x - o.x, f.y - o.y) < 5)) continue; bs = q; a.mark = { x: o.x + o.vx * 1.6, y: o.y + o.vy * 1.6 }; } }
+    if (dg > R * 0.72) this.drive(s, v, inp, g.x, g.y); else if (dg < 20) { const b = w.map.bases[p.team]; this.drive(s, v, inp, b.x, b.y); }
+    inp.ax = a.mark ? a.mark.x : g.x; inp.ay = a.mark ? a.mark.y : g.y; if (a.mark && w.time % 5 < 3.6) inp.b |= B.FIRE;
   }
   /** Supply bus: fill up at home, unload at the hungriest tower. */
   haul(p, s, inp) {

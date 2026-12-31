@@ -158,7 +158,7 @@ export class GameMap {
     });
   }
   pad(type, x, y, team = -1, ang = 0) { this.twice(x, y, (cx, cy, flip) => { this.pads.push({ type, x: cx, y: cy, team: team < 0 ? -1 : flip ? 1 - team : team, ang: ang + (flip ? Math.PI : 0) }); }); }
-  tower(name, x, y) { this.towers.push({ name, x, y, r: 7 }); }
+  tower(name, x, y, r = 7) { this.towers.push({ name, x, y, r }); }
   baseA(x, y, r = 9) { this.reserve(x, y, r); this.bases = [{ x, y, r }, { x: this.w - x, y: this.h - y, r }]; }
 
   /* ---- queries used every tick ---- */

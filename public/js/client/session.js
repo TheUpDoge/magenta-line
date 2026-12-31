@@ -4,7 +4,8 @@
 //   Shared  a room inside a published Claude page: one player's browser runs the match for everyone
 import { HostLoop } from './hostloop.js';
 import { pack } from '../shared/protocol.js';
-import { MAP_IDS } from '../shared/maps.js';
+import { mapsFor } from '../shared/maps.js';
+import { MODES } from '../shared/defs.js';
 
 /** The match runner: a worker if the page allows one, otherwise this thread. */
 function runner(out) {
@@ -71,7 +72,7 @@ export class Shared {
   }
   /* host side */
   /** Matches are numbered, so a message that arrives late never lands in the next one. */
-  begin(opts) { this.opts = opts; this.game = (this.game || 0) + 1; this.starts = new Map(); this.run.post({ a: 'new', opts: { ...opts, snapEvery: 3 }, room: true }); this.run.post({ a: 'join', c: 'me', info: this.info }); for (const [k, m] of this.members) this.run.post({ a: 'join', c: k, info: m.info }); }
+  begin(opts) { this.opts = opts; this.game = (this.game || 0) + 1; this.starts = new Map(); this.run.post({ a: 'new', opts: { ...opts, snapEvery: MODES[opts.mode]?.big ? 4 : 3 }, room: true }); this.run.post({ a: 'join', c: 'me', info: this.info }); for (const [k, m] of this.members) this.run.post({ a: 'join', c: k, info: m.info }); }
   announce() { this.lob?.announce({ code: this.code, mode: this.opts.mode, map: this.opts.map, mission: this.opts.mission || 0, players: 1 + this.members.size, max: this.max, by: this.info.name }); }
   readPeers() {
     const now = performance.now(), here = new Set();
@@ -117,4 +118,5 @@ export class Shared {
   leave() { this.left = true; clearInterval(this.tick); this.lob?.stop(); this.run?.stop(); this.room?.leave().catch(() => {}); }
 }
 /** What to play after a battle ends, when this browser runs the match. */
-export function nextOpts(o, won) { return o.mode === 'ops' ? { ...o, mission: won ? o.mission + 1 : o.mission } : { ...o, map: MAP_IDS[(MAP_IDS.indexOf(o.map) + 1) % MAP_IDS.length] }; }
+export function nextOpts(o, won) { return o.mode === 'ops' ? { ...o, mission: won ? o.mission + 1 : o.mission } : { ...o, map: next(mapsFor(o.mode), o.map) }; }
+const next = (l, id) => l[(l.indexOf(id) + 1) % l.length];

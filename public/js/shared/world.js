@@ -4,7 +4,7 @@ import { G, S } from './map.js';
 import { buildMap } from './maps.js';
 import { Nav } from './nav.js';
 import { moveSoldier, moveVehicle, stepRoll, flying } from './move.js';
-import { DT, B, WEAPONS, KITS, VEHICLES, DEPLOYS, GADGETS, CALLINS, CALLSIGNS, BUILDS, UNITS, ORDERS } from './defs.js';
+import { DT, B, WEAPONS, KITS, VEHICLES, DEPLOYS, GADGETS, CALLINS, CALLSIGNS, BUILDS, UNITS, ORDERS, AWARDS, MODES, CLOAK, cleanLoadout } from './defs.js';
 import { makeMode } from './modes.js';
 import { Brains } from './bots.js';
 
@@ -12,12 +12,14 @@ const HASH = 8;
 const SPECIALS = ['disco', 'windup', 'confetti', 'piano'];
 const MATES = ['vanguard', 'patch', 'heavy', 'breaker', 'wrench'];
 export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, b: 0 });
+/** One player's record of a match. This is what a career is made of. */
+export const blankStats = () => ({ xp: 0, cx: {}, n: {}, px: {}, w: {}, v: {}, tk: {}, tv: {}, k: 0, mk: 0, d: 0, best: 0, far: 0, t: 0, m: 0, sh: 0, hi: 0, heal: 0, repair: 0 });
 
 export class World {
   constructor({ map, mode, squad = 3, seed = 1, skill = 1, tickets, target, mission = 0, minutes }) {
     this.map = buildMap(map); this.mapId = map; this.rng = new RNG(seed);
     this.nav = new Nav(this.map);
-    this.opts = { squad, skill, tickets, target, mission, minutes };
+    this.opts = { squad, skill, tickets, target, mission, minutes }; this.big = !!MODES[mode]?.big;
     this.tick = 0; this.time = 0; this.uid = 1; this.pidN = 1;
     this.players = new Map(); this.soldiers = []; this.byId = new Map(); this.vehicles = []; this.vById = new Map();
     this.deploys = []; this.projs = []; this.events = []; this.strikes = []; this.padT = [];
@@ -32,8 +34,8 @@ export class World {
   nid() { this.uid = this.uid >= 65000 ? 1 : this.uid + 1; while (this.byId.has(this.uid)) this.uid++; return this.uid; }
 
   /* ---------------- people ---------------- */
-  addPlayer({ name, team, bot = null, kit = 'vanguard', gun = 0, roster = null }) {
-    const p = { id: this.pidN++, name, team, bot, kit, gun, roster, squad: [], lead: 0, inp: blankInput(), order: 'follow', ox: 0, oy: 0, score: 0, kills: 0, deaths: 0, tokens: 100, scrap: 60, respawn: bot != null ? 0.1 : 0.5, rein: 0, spawnAt: 'auto', trail: [], ai: {}, held: false, ready: true };
+  addPlayer({ name, team, bot = null, kit = 'vanguard', lo, roster = null, mates = null, style = 0 }) {
+    const b = this.map.bases[team], p = { id: this.pidN++, name, team, bot, kit, lo: cleanLoadout(kit, lo), roster, mates, style, st: blankStats(), acc: {}, news: [], streak: 0, combo: 0, comboT: -9, eye: { x: b.x, y: b.y }, cls: kit, squad: [], lead: 0, inp: blankInput(), order: 'follow', ox: 0, oy: 0, score: 0, kills: 0, deaths: 0, tokens: 100, scrap: 60, respawn: bot != null ? 0.1 : 0.5, rein: 0, spawnAt: 'auto', trail: [], ai: {}, held: false, ready: true };
     this.players.set(p.id, p);
     return p;
   }
@@ -42,9 +44,9 @@ export class World {
     for (const sid of [...p.squad]) { const s = this.byId.get(sid); if (s) this.removeSoldier(s); }
     this.players.delete(id);
   }
-  addSoldier({ team, pid = -1, kit, gun = 0, x, y, name, hp, rank = 0, chute = 0 }) {
-    const k = KITS[kit], w = k.guns[gun] || k.guns[0];
-    const s = { id: this.nid(), team, pid, kit, name: name || this.rng.pick(CALLSIGNS), x, y, vx: 0, vy: 0, ang: team ? Math.PI * 0.75 : -Math.PI / 4, hp: hp ?? k.hp, max: hp ?? k.hp, en: 100, jet: 0, fling: 0, special: null, stun: 0, burn: 0, burnBy: null, wpn: w, gun2: gun ? 1 : 0, gun: { ammo: WEAPONS[w].mag, reload: 0, cool: 0.3, n: 0 }, alt: WEAPONS[k.alt].mag, altCool: 0, altT: 0, gcd: 0, veh: 0, seat: 0, carry: 0, spot: 0, fired: 0, chute, inp: blankInput(), prev: 0, rank, ai: {}, safe: pid >= 0 ? 1.5 : 0, kills: 0 };
+  addSoldier({ team, pid = -1, kit, lo, x, y, name, hp, rank = 0, chute = 0, style = 0 }) {
+    const k = KITS[kit], L = cleanLoadout(kit, lo), w = k.guns[L.gun], altW = k.alts[L.alt];
+    const s = { id: this.nid(), team, pid, kit, name: name || this.callsign(pid), x, y, vx: 0, vy: 0, ang: team ? Math.PI * 0.75 : -Math.PI / 4, hp: hp ?? k.hp, max: hp ?? k.hp, en: 100, jet: 0, fling: 0, special: null, stun: 0, burn: 0, burnBy: null, wpn: w, gun2: L.gun, altW, gad: k.gads[L.gad], perk: L.perk, style, cloak: 0, hits: null, gun: { ammo: WEAPONS[w].mag, reload: 0, cool: 0.3, n: 0 }, alt: WEAPONS[altW].mag + (L.perk === 'fanny' ? 1 : 0), altCool: 0, altT: 0, gcd: 0, veh: 0, seat: 0, carry: 0, spot: 0, fired: 0, chute, inp: blankInput(), prev: 0, rank, ai: {}, safe: pid >= 0 ? 1.5 : 0, kills: 0 };
     this.soldiers.push(s); this.byId.set(s.id, s);
     return s;
   }
@@ -55,17 +57,37 @@ export class World {
     if (p) { p.squad = p.squad.filter((q) => q !== s.id); if (p.lead === s.id) { p.lead = p.squad[0] || 0; const n = this.byId.get(p.lead); if (n) { n.prev = p.inp.b; n.safe = Math.max(n.safe, 0.6); p.trail = []; } } }
   }
   lead(p) { return this.byId.get(p.lead); }
+  /** A name nobody else in the squad is using. */
+  callsign(pid) { const mine = new Set((this.players.get(pid)?.squad || []).map((id) => this.byId.get(id)?.name)); let n = this.rng.pick(CALLSIGNS); for (let i = 0; i < 6 && mine.has(n); i++) n = this.rng.pick(CALLSIGNS); return n; }
   /** Who gets the credit: a bought unit's work counts for its owner. */
   cred(pid) { const p = this.players.get(pid); return p?.unit ? this.players.get(p.unit.by) || p : p; }
+  altMax(s) { return WEAPONS[s.altW].mag + (s.perk === 'fanny' ? 1 : 0); }
+
+  /* ---------------- score, experience, records ---------------- */
+  /** Everything a player earns goes through here: score, tokens, experience and the record of the match. */
+  award(p, key, n = 1, { xp, say = '' } = {}) {
+    if (p?.unit) p = this.players.get(p.unit.by) || p; if (!p) return;
+    const A = AWARDS[key], got = Math.round((xp ?? A[1]) * n), st = p.st, L = this.lead(p); if (L) p.cls = L.kit;
+    p.score += got; this.pay(p, (key === 'kill' || key === 'mate' ? this.mode.killPay ?? A[2] : A[2] || 0) * n);
+    st.xp += got; st.n[key] = (st.n[key] || 0) + n; st.px[key] = (st.px[key] || 0) + got; st.cx[p.cls] = (st.cx[p.cls] || 0) + got;
+    if (p.bot == null && p.news.length < 16) p.news.push([key, got, say]);
+  }
+  pay(p, n) { p.tokens = Math.min(9999, p.tokens + n * (p.lo.perk === 'royalties' ? 1.25 : 1)); }
+  salvage(p, n) { p.scrap = Math.min(100, p.scrap + n * (p.lo.perk === 'royalties' ? 1.25 : 1)); }
+  /** Slow work, paid by the piece: every `per` points of healing or repair is one award. */
+  tally(p, key, v, per) { if (!p || !(v > 0)) return; if (p.unit) p = this.players.get(p.unit.by) || p; const st = p.st; if (st[key] !== undefined) st[key] += v; const a = (p.acc[key] = (p.acc[key] || 0) + v); if (a >= per) { const n = Math.floor(a / per); p.acc[key] -= n * per; this.award(p, key, n); } }
+  mend(s, v, p) { const was = s.hp; s.hp = Math.min(s.max, s.hp + v); if (p && s.id !== p.lead) this.tally(p, 'heal', s.hp - was, 60); }
+  patchUp(v, n, p) { const was = v.hp; v.hp = Math.min(VEHICLES[v.type].hp, v.hp + n); this.tally(p, 'repair', v.hp - was, 150); }
+
   spawnSquad(p, at) {
     const roster = p.roster, n = roster ? roster.length : this.opts.squad; if (!n) return;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.28, spot = this.map.freeSpot(at.x + Math.cos(a) * (i ? 1.6 : 0) + this.rng.range(-0.5, 0.5), at.y + Math.sin(a) * (i ? 1.6 : 0) + this.rng.range(-0.5, 0.5));
-      const r = roster?.[i], kit = i === 0 ? p.kit : r?.kit || MATES[(i - 1 + p.id) % MATES.length];
-      const s = this.addSoldier({ team: p.team, pid: p.id, kit, gun: i === 0 ? p.gun : 0, x: spot.x, y: spot.y, name: r?.name, rank: r?.rank || 0 });
+      const r = roster?.[i], kit = i === 0 ? p.kit : r?.kit || p.mates?.[i - 1] || MATES[(i - 1 + p.id) % MATES.length];
+      const s = this.addSoldier({ team: p.team, pid: p.id, kit, lo: i === 0 ? p.lo : { perk: p.lo.perk }, x: spot.x, y: spot.y, name: r?.name, rank: r?.rank || 0, chute: at.chute || 0, style: i === 0 ? p.style : 0 });
       p.squad.push(s.id); if (i === 0) p.lead = s.id;
     }
-    p.respawn = 0; p.rein = 14; p.trail = []; p.order = 'follow'; p.deaths += p.spawned ? 1 : 0; p.spawned = true;
+    p.respawn = 0; p.rein = 14; p.trail = []; p.cls = p.kit; p.order = 'follow'; p.deaths += p.spawned ? 1 : 0; p.spawned = true;
     this.lead(p).prev = p.inp.b;
   }
 
@@ -85,7 +107,7 @@ export class World {
     if (!this.canBoard(s, v)) return false;
     const i = seat >= 0 && !v.seats[seat] ? seat : v.seats.indexOf(0);
     v.seats[i] = s.id; s.veh = v.id; s.seat = i; s.jet = 0; v.team = s.team; v.crewed = !!v.seats[0]; v.idle = 0;
-    s.prev |= B.FIRE | B.USE; this.ev('v', v.id, 1);
+    s.prev |= B.FIRE | B.USE; this.ev('v', v.id, 1, r2(v.x), r2(v.y));
     return true;
   }
   leave(s, quiet) {
@@ -97,7 +119,7 @@ export class World {
     const d = VEHICLES[v.type], side = v.ang + Math.PI / 2 * (s.seat % 2 ? 1 : -1);
     const p = this.map.freeSpot(v.x + Math.cos(side) * (d.wid / 2 + 0.7), v.y + Math.sin(side) * (d.wid / 2 + 0.7));
     s.x = p.x; s.y = p.y; s.vx = s.vy = 0; if (v.alt > 0.3) s.chute = 1.1;
-    this.ev('v', v.id, 0);
+    this.ev('v', v.id, 0, r2(v.x), r2(v.y));
   }
   nearVehicle(s, reach = 3.4) {
     let best = null, bd = reach;
@@ -119,35 +141,49 @@ export class World {
   hurt(s, dmg, src, fromX, fromY) {
     if (s.hp <= 0 || s.safe > 0 || s.chute > 0 || dmg <= 0) return;
     if (src.team === s.team && src.sid !== s.id) return;
+    if (src.pid >= 0 && src.pid !== s.pid) { const h = (s.hits ||= {}); h[src.pid] = (h[src.pid] || 0) + dmg; }
     if (this.mode.foeDmg && s.team === 0) dmg *= this.mode.foeDmg;
     s.hp -= dmg; s.hurtT = this.time; s.hurtX = fromX; s.hurtY = fromY; s.hurtBy = src.pid;
     if (s.ai) s.ai.alert = this.time;
-    this.ev('h', s.id, Math.round(dmg), src.pid);
+    this.ev('h', s.id, Math.round(dmg), src.pid, r2(s.x), r2(s.y));
     if (s.hp <= 0) this.kill(s, src);
   }
   kill(s, src) {
     if (!this.byId.has(s.id)) return;
     const w = src.w || 'world', kp = this.cred(src.pid), vp = this.players.get(s.pid);
     this.ev('k', s.id, src.pid ?? -1, WEAPONS[w].n, s.pid, r2(s.x), r2(s.y), s.team, src.sname || '', s.name);
-    if (kp && kp.team !== s.team) { kp.kills++; kp.score += 100; kp.tokens = Math.min(9999, kp.tokens + (this.mode.killPay ?? 25)); const ks = this.byId.get(src.sid); if (ks) ks.kills++; }
-    if (vp) vp.lost = (vp.lost || 0) + 1;
+    if (kp && kp.team !== s.team) this.credit(kp, s, src, w);
+    if (s.hits) for (const id in s.hits) { const p = this.cred(+id); if (p && p !== kp && p.team !== s.team && s.hits[id] > s.max * 0.25) this.award(p, 'assist', 1, { say: s.name }); }
+    if (vp) { vp.lost = (vp.lost || 0) + 1; if (vp.lead === s.id) { vp.st.d++; vp.streak = 0; } }
     this.mode.onKill?.(s, src);
     this.removeSoldier(s);
     if (vp && !vp.squad.length) vp.respawn = this.mode.respawnDelay ?? 5;
   }
+  /** Pay for a takedown: by your own hand, or by somebody in your squad. */
+  credit(p, s, src, w) {
+    p.kills++; const ks = this.byId.get(src.sid), st = p.st, own = src.sid && p.lead === src.sid; if (ks) ks.kills++; st.k++;
+    if (!own) { st.mk++; this.award(p, 'mate', 1, { say: s.name }); }
+    else {
+      st.w[w] = (st.w[w] || 0) + 1; const v = ks?.veh && this.vById.get(ks.veh); if (v) st.v[v.type] = (st.v[v.type] || 0) + 1; this.award(p, 'kill', 1, { say: s.name });
+      const d = ks && !v ? hyp(ks.x - s.x, ks.y - s.y) : 0; if (d > 30 && WEAPONS[w].kind === 'bullet') { this.award(p, 'far', 1, { say: Math.round(d) + ' m' }); st.far = Math.max(st.far, Math.round(d)); }
+      p.combo = this.time - p.comboT < 4.5 ? p.combo + 1 : 1; p.comboT = this.time; if (p.combo > 1) this.award(p, 'multi', Math.min(5, p.combo - 1), { say: '\u00d7' + p.combo });
+      p.streak++; st.best = Math.max(st.best, p.streak); if (p.streak % 5 === 0) this.award(p, 'streak', 1, { say: p.streak + ' in a row' });
+    }
+    if (this.mode.towers.some((t) => hyp(t.x - s.x, t.y - s.y) < t.r + 2)) this.award(p, 'tower');
+  }
   hurtVehicle(v, dmg, src) {
     if (v.carried || v.hp <= 0 || dmg <= 0 || (v.crewed && v.team === src.team && !src.self)) return;
-    v.hp -= dmg; v.last = src; v.hurtT = this.time;
+    v.hp -= dmg; v.last = src; v.hurtT = this.time; if (v.crewed && src.pid >= 0 && src.team !== v.team) this.tally(this.cred(src.pid), 'hurtride', dmg, 150);
     if (v.hp <= 0) this.wreck(v, src);
   }
   wreck(v, src) {
     if (v.cargo) this.winch(v);
     const out = v.seats.filter(Boolean).map((q) => this.byId.get(q)).filter(Boolean);
     for (const s of out) { this.leave(s); this.hurt(s, 45, { ...src, team: src.team ?? -1 }, v.x, v.y); }
-    const kp = this.cred(src.pid); if (kp && kp.team !== v.team && out.length) { kp.score += 250; kp.tokens = Math.min(9999, kp.tokens + 75); }
+    const kp = this.cred(src.pid), D = VEHICLES[v.type]; if (kp && kp.team !== v.team && out.length) this.award(kp, 'wreck', 1, { xp: D.pay, say: D.name });
     this.ev('w', v.id, r2(v.x), r2(v.y), VEHICLES[v.type].n);
     this.vehicles.splice(this.vehicles.indexOf(v), 1); this.vById.delete(v.id);
-    if (v.pad >= 0) this.padT[v.pad] = 28;
+    if (v.pad >= 0) this.padT[v.pad] = D.wait || 28;
     this.mode.onWreck?.(v, src);
     this.explode(v.x, v.y, 'wreck', { pid: src.pid, team: src.team });
   }
@@ -155,7 +191,7 @@ export class World {
     const p = this.map.props[id];
     if (!p || p.gone || !p.hp) return;
     p.hp -= dmg; if (p.hp > 0) return;
-    p.hp = 0; this.map.removeProp(id); this.destroyed.push(id); this.nav.dirty = true; this.ev('d', id);
+    p.hp = 0; this.map.removeProp(id); this.destroyed.push(id); this.nav.touch(p.x, p.y, 2.5); this.ev('d', id);
     if (p.t === 'barrel') this.strikes.push({ t: 0.12, x: p.x, y: p.y, w: 'barrel', src: { pid: this.lastSrc?.pid ?? -1, team: -1 } });
   }
   explode(x, y, w, src, direct = null) {
@@ -165,7 +201,7 @@ export class World {
     this.around(x, y, R, (s, d) => {
       if (s === direct) return;
       const wall = this.map.ray(x, y, s.x, s.y) < 1 ? 0.25 : 1;
-      let dmg = full * (1 - (d / R) * 0.65) * wall;
+      const dmg = full * (1 - (d / R) * 0.65) * wall * (s.perk === 'pads' ? 0.7 : 1);
       if (s.id === src.sid) this.hurt(s, dmg * 0.5, { ...s0, team: -1 }, x, y); else if (src.team !== s.team) this.hurt(s, dmg, s0, x, y);
       if (W.emp && src.team !== s.team) s.stun = Math.max(s.stun, 1.5);
       else if (full > 40 && s.hp > 0 && (src.team !== s.team || s.id === src.sid)) { // up you go
@@ -181,7 +217,7 @@ export class World {
     for (const q of [...this.deploys]) if (DEPLOYS[q.type].hp && q.hp > 0) { const d = Math.max(0, hyp(q.x - x, q.y - y) - (DEPLOYS[q.type].big || 0.4)); if (d <= R) { if (W.emp && q.team !== src.team) q.stun = W.emp; this.hurtDeploy(q, full * (1 - (d / R) * 0.5), s0); } }
     if (full >= 60) {
       const broke = this.map.dig(x, y, Math.min(3.2, R * 0.52));
-      if (broke.length && full >= 80) { for (const k of broke) { this.map.breakRock(k); this.rocks.push(k); } this.nav.dirty = true; this.ev('m', broke); }
+      if (broke.length && full >= 80) { for (const k of broke) { this.map.breakRock(k); this.rocks.push(k); } this.nav.touch(x, y, 4); this.ev('m', broke); }
     }
     if (full > 20) {
       const c = Math.ceil(R * 0.8), seen = new Set();
@@ -194,11 +230,11 @@ export class World {
   hurtDeploy(q, dmg, src) {
     if (q.team === src.team || q.hp <= 0 || !DEPLOYS[q.type].hp) return;
     q.hp -= dmg; q.hurtT = this.time;
-    if (q.hp > 0) { if (dmg > 3) this.ev('hd', q.id, Math.round(dmg), src.pid ?? -1); return; }
+    if (q.hp > 0) { if (dmg > 3) this.ev('hd', q.id, Math.round(dmg), src.pid ?? -1, r2(q.x), r2(q.y)); return; }
     this.dropDeploy(q);
     if (q.type === 'mine' || q.type === 'charge') this.explode(q.x, q.y, q.type === 'mine' ? 'mine' : 'demo', { pid: q.pid, team: q.team });
     else this.ev('x', r2(q.x), r2(q.y), WEAPONS.wreck.n);
-    const kp = this.cred(src.pid); if (kp) { const v = { den: 400, core: 1500, guard: 200, turret: 75 }[q.type] || 20; kp.score += v; kp.tokens = Math.min(9999, kp.tokens + v / 4); }
+    const kp = this.cred(src.pid); if (kp && kp.team !== q.team) { const xp = { den: 400, core: 1500, hq: 1500, guard: 200, turret: 75, beacon: 75 }[q.type] || 20; this.award(kp, 'demolish', 1, { xp }); this.pay(kp, Math.max(0, xp / 4 - 20)); }
     this.mode.onDeployDead?.(q, src);
   }
   addDeploy(type, x, y, team, pid = -1, extra = {}) {
@@ -206,13 +242,13 @@ export class World {
     const q = { id: this.nid(), type, x, y, ang: 0, team, pid, hp: d.hp, max: d.hp, life: d.life, cool: 0, age: 0, stun: 0, tgt: null, ...extra };
     q.max = q.hp || d.hp; this.deploys.push(q); return q;
   }
-  dropDeploy(q) { const i = this.deploys.indexOf(q); if (i >= 0) this.deploys.splice(i, 1); }
+  dropDeploy(q) { q.off = true; const i = this.deploys.indexOf(q); if (i >= 0) this.deploys.splice(i, 1); }
 
   /* ---------------- shooting ---------------- */
   /** Runs the trigger for one weapon. Returns true on the ticks a shot leaves the barrel. */
-  trigger(st, W, held, dt, reload) {
+  trigger(st, W, held, dt, reload, rate = 1) {
     st.cool -= dt;
-    if (st.reload > 0) { st.reload -= dt; if (st.reload <= 0) { st.reload = 0; st.ammo = W.mag; } return false; }
+    if (st.reload > 0) { st.reload -= dt * rate; if (st.reload <= 0) { st.reload = 0; st.ammo = W.mag; } return false; }
     if ((reload && st.ammo < W.mag) || st.ammo <= 0) { if (W.reload) { st.reload = W.reload; st.n = 0; } return false; }
     if (W.burst && st.n > 0 && st.n < W.burst) held = true;
     if (!held) { if (st.cool < 0) st.cool = 0; return false; }
@@ -224,10 +260,12 @@ export class World {
   shoot(w, x, y, ang, s, { air = false, tx = 0, ty = 0, spread = 1, team = s?.team, pid = s?.pid ?? -1, muzzle = 0.75 } = {}) {
     const W = WEAPONS[w];
     const src = { pid, team, sid: s?.id ?? 0, w, sname: s?.name };
+    const op = this.players.get(pid); if (op && s && op.lead === s.id && W.kind !== 'flame') op.st.sh += W.pellets || 1;
     if (W.kind === 'roll') { const id = this.nid(), vx = Math.cos(ang) * W.speed, vy = Math.sin(ang) * W.speed; this.projs.push({ id, w, roll: true, x, y, vx, vy, t: W.fuse, src }); this.ev('b', id, W.n, r2(x), r2(y), r2(vx), r2(vy), W.fuse); return; }
     if (W.kind === 'sky') { const d = Math.min(26, hyp(tx - x, ty - y)), gx = x + Math.cos(ang) * d, gy = y + Math.sin(ang) * d; this.strikes.push({ t: 2, x: gx, y: gy, w, src }); this.ev('call', w, r2(gx), r2(gy), team, pid); return; }
     if (W.kind === 'lob') {
-      let dx = tx - x, dy = ty - y, d = hyp(dx, dy) || 1; const m = Math.min(d, W.throwRange); dx = (dx / d) * m; dy = (dy / d) * m;
+      if (W.near) { const j = 0.8 + hyp(tx - x, ty - y) * 0.045; tx += this.rng.range(-j, j); ty += this.rng.range(-j, j); }
+      let dx = tx - x, dy = ty - y, d = hyp(dx, dy) || 1; const m = clamp(d, W.near || 0, W.throwRange); dx = (dx / d) * m; dy = (dy / d) * m;
       const T = 0.4 + m / 21, id = this.nid();
       this.projs.push({ id, w, lob: true, x, y, x0: x, y0: y, tx: x + dx, ty: y + dy, t: 0, T, src });
       this.ev('l', id, W.n, r2(x), r2(y), r2(x + dx), r2(y + dy), r2(T), team);
@@ -284,6 +322,7 @@ export class World {
       if (!p.air) for (const q of this.deploys) { const D = DEPLOYS[q.type]; if (!D.hp || q.team === p.src.team || q.type === 'tech') continue; const z = test(q.x, q.y, D.big || 0.55); if (z < t) { t = z; hit = 'deploy'; obj = q; } }
       if (hit || p.life <= 0) {
         const hx = p.x + (nx - p.x) * t, hy = p.y + (ny - p.y) * t;
+        if (hit === 'soldier' || hit === 'vehicle' || hit === 'deploy') { const op = this.players.get(p.src.pid); if (op && op.lead === p.src.sid && W.kind !== 'flame') op.st.hi++; }
         if (hit === 'soldier') {
           let dmg = W.dmg; if (W.kind === 'bullet' && this.map.cover(obj.x, obj.y, p.ox, p.oy)) dmg *= 0.45; else if (W.kind === 'bullet' && this.map.crater[this.map.idx(obj.x, obj.y)]) dmg *= 0.7;
           if (W.burn) { obj.burn = W.burn; obj.burnBy = { ...p.src, w: 'fire' }; }
@@ -303,8 +342,8 @@ export class World {
   /* ---------------- one trooper, one tick ---------------- */
   stepSoldier(s, dt) {
     const p = this.players.get(s.pid), isLead = p && p.lead === s.id, inp = isLead ? p.inp : s.inp, K = KITS[s.kit];
-    s.safe -= dt; s.stun -= dt; s.spot -= dt; s.fired -= dt; s.gcd -= dt; s.altCool -= dt;
-    if (s.alt < WEAPONS[K.alt].mag) { s.altT += dt; if (s.altT > 24) { s.altT = 0; s.alt++; } }
+    s.safe -= dt; s.stun -= dt; s.spot -= dt; s.fired -= dt; s.gcd -= dt; s.altCool -= dt; s.cloak -= dt;
+    if (s.alt < this.altMax(s)) { s.altT += s.perk === 'fanny' ? dt * 1.5 : dt; if (s.altT > 24) { s.altT = 0; s.alt++; } }
     if (s.chute > 0) { s.chute -= dt; s.prev = inp.b; return; }
     if (s.burn > 0) { s.burn -= dt; if (this.map.groundAt(s.x, s.y) === G.DEEP || this.map.groundAt(s.x, s.y) === G.SHALLOW) s.burn = 0; this.burnTick(s, dt); if (s.hp <= 0) return; }
     const press = inp.b & ~s.prev; s.prev = inp.b;
@@ -326,18 +365,19 @@ export class World {
     if (press & B.USE && isLead && !this.mode.canUse?.(s)) { const v = this.nearVehicle(s); if (v) { this.squadEnter(p, s, v); return; } }
     s.using = !!(inp.b & B.USE);
     const armed = !swim && s.stun <= 0 && s.safe < 1.2;
-    if (this.trigger(s.gun, W, armed && !!(inp.b & B.FIRE), dt, inp.b & B.RELOAD)) {
+    if (this.trigger(s.gun, W, armed && !!(inp.b & B.FIRE), dt, inp.b & B.RELOAD, s.perk === 'rewind' ? 1.33 : 1)) {
       this.shoot(s.wpn, s.x, s.y, s.ang, s, { air: !!(inp.b & B.AIR), tx: inp.ax, ty: inp.ay, spread: s.sprint ? 2 : hyp(s.vx, s.vy) > 3 ? 1.25 : 0.85 });
-      s.spot = Math.max(s.spot, 1.2); s.fired = 0.15; s.safe = 0;
+      if (!W.quiet && s.perk !== 'soles') s.spot = Math.max(s.spot, 1.2); s.fired = 0.15; s.safe = 0; s.cloak = 0;
     }
     if (inp.b & B.ALT && armed && s.altCool <= 0) {
-      if (s.special) { if (press & B.ALT) { const w = s.special.w; this.useAlt(s, w, inp, true); if (--s.special.n <= 0) s.special = null; } } else if (s.alt > 0) this.useAlt(s, K.alt, inp);
+      if (s.special) { if (press & B.ALT) { const w = s.special.w; this.useAlt(s, w, inp, true); if (--s.special.n <= 0) s.special = null; } } else if (s.alt > 0) this.useAlt(s, s.altW, inp);
     }
-    if (press & B.GADGET && s.stun <= 0) this.useGadget(s, K.gadget, inp);
+    if (press & B.GADGET && s.stun <= 0) this.useGadget(s, s.gad, inp);
     // Standing near a Wrench or a Patch is worth something.
-    if (K.aura) this.around(s.x, s.y, K.aura, (o) => { if (o.team === s.team && o.hp < o.max && this.time - (o.hurtT || -9) > 1.5) o.hp = Math.min(o.max, o.hp + 7 * dt); });
-    if (K.repair) for (const v of this.vehicles) if ((v.team === s.team || v.team < 0) && v.hp < VEHICLES[v.type].hp && hyp(v.x - s.x, v.y - s.y) < 4 && hyp(v.vx, v.vy) < 4) { v.hp = Math.min(VEHICLES[v.type].hp, v.hp + K.repair * dt); if (this.tick % 12 === 0) this.ev('fix', r2(v.x), r2(v.y)); break; }
-    if (this.time - (s.hurtT || -99) > 7 && s.hp < s.max && s.pid >= 0) s.hp = Math.min(s.max, s.hp + 4 * dt);
+    const boss = isLead ? p : null;
+    if (K.aura) this.around(s.x, s.y, K.aura, (o) => { if (o.team === s.team && o.hp < o.max && this.time - (o.hurtT || -9) > 1.5) this.mend(o, 7 * dt, boss); });
+    if (K.repair) for (const v of this.vehicles) if ((v.team === s.team || v.team < 0) && v.hp < VEHICLES[v.type].hp && hyp(v.x - s.x, v.y - s.y) < 4 && hyp(v.vx, v.vy) < 4) { this.patchUp(v, K.repair * dt, boss); if (this.tick % 12 === 0) this.ev('fix', r2(v.x), r2(v.y)); break; }
+    if (this.time - (s.hurtT || -99) > (s.perk === 'bandaids' ? 4 : 7) && s.hp < s.max && s.pid >= 0) s.hp = Math.min(s.max, s.hp + (s.perk === 'bandaids' ? 6 : 4) * dt);
   }
   burnTick(s, dt) { s.hp -= 9 * dt; s.hurtT = this.time; if (s.hp <= 0) this.kill(s, s.burnBy || { pid: -1, w: 'fire' }); }
   useAlt(s, w, inp, special) {
@@ -345,19 +385,27 @@ export class World {
     if (W.kind === 'place') { this.addDeploy(W.dep, s.x, s.y, s.team, s.pid, W.dep === 'charge' ? { fuse: 5 } : { ang: s.ang, by: s.id }); this.ev('s', 'place', r2(s.x), r2(s.y)); }
     else this.shoot(w, s.x, s.y, s.ang, s, { air: !!(inp.b & B.AIR), tx: inp.ax, ty: inp.ay });
     if (!special) s.alt--;
-    s.altCool = 1 / W.rof; s.spot = Math.max(s.spot, 1.2); s.safe = 0; s.fired = 0.15;
+    s.altCool = 1 / W.rof; s.spot = Math.max(s.spot, 1.2); s.safe = 0; s.fired = 0.15; s.cloak = 0;
   }
   useGadget(s, g, inp) {
     const D = GADGETS[g];
     if (s.gcd > 0) return;
     if (g === 'jet') { if (s.en < D.energy || s.carry) return; s.en -= D.energy; s.jet = 0.85; const m = hyp(inp.mx, inp.my); const a = m > 0.2 ? Math.atan2(inp.my, inp.mx) : s.ang; s.vx = Math.cos(a) * 11; s.vy = Math.sin(a) * 11; this.ev('s', 'jet', r2(s.x), r2(s.y)); return; }
     if (this.map.groundAt(s.x, s.y) === G.DEEP) return;
+    const p = this.players.get(s.pid), lead = p?.lead === s.id;
+    if (g === 'encore') {
+      const room = p && p.squad.length < this.opts.squad; if (this.mode.id === 'ops') for (const id of p?.squad || []) { const m = this.byId.get(id); if (m) m.hp = m.max; } else if (!room) { if (lead) this.ev('s', 'no', r2(s.x), r2(s.y)); s.gcd = 1; return; }
+      s.gcd = D.cd; if (room && this.mode.id !== 'ops') { this.reinforce(p, s); if (lead) this.award(p, 'revive'); } this.ev('s', 'scan', r2(s.x), r2(s.y)); return;
+    }
     s.gcd = D.cd;
+    if (g === 'stim') { s.en = 100; s.hp = Math.min(s.max, s.hp + 45); this.ev('s', 'pick', r2(s.x), r2(s.y)); return; }
+    if (g === 'cloak') { s.cloak = CLOAK; s.spot = 0; this.ev('s', 'jet', r2(s.x), r2(s.y)); return; }
+    if (g === 'roadcase') { for (const o of [-1, 0, 1]) this.place('crate', s.x + Math.cos(s.ang) * 1.6 - Math.sin(s.ang) * o, s.y + Math.sin(s.ang) * 1.6 + Math.cos(s.ang) * o, 0); this.ev('s', 'place', r2(s.x), r2(s.y)); return; }
     if (g === 'smoke') { this.shoot('smoke', s.x, s.y, s.ang, s, { tx: inp.ax, ty: inp.ay }); return; }
-    if (g === 'scanner') { this.addDeploy('scan', s.x, s.y, s.team, s.pid); this.ev('s', 'scan', r2(s.x), r2(s.y)); return; }
+    if (g === 'scanner') { this.addDeploy('scan', s.x, s.y, s.team, s.pid); if (lead) { let n = 0; this.around(s.x, s.y, 24, (o) => { if (o.team !== s.team && o.spot <= 0) n++; }); if (n) this.award(p, 'spot', Math.min(8, n)); } this.ev('s', 'scan', r2(s.x), r2(s.y)); return; }
     if (D.max) { const mine = this.deploys.filter((q) => q.type === g && q.pid === s.pid && q.by === s.id); if (mine.length >= D.max) this.dropDeploy(mine[0]); }
-    const p = this.map.freeSpot(s.x + Math.cos(s.ang) * 1.1, s.y + Math.sin(s.ang) * 1.1);
-    this.addDeploy(g, p.x, p.y, s.team, s.pid, { ang: s.ang, by: s.id }); this.ev('s', 'place', r2(p.x), r2(p.y));
+    const at = this.map.freeSpot(s.x + Math.cos(s.ang) * 1.1, s.y + Math.sin(s.ang) * 1.1);
+    this.addDeploy(g, at.x, at.y, s.team, s.pid, { ang: s.ang, by: s.id, own: lead }); this.ev('s', 'place', r2(at.x), r2(at.y));
   }
   squadEnter(p, s, v) {
     if (!this.enter(s, v)) return false;
@@ -398,7 +446,7 @@ export class World {
     let ok = false;
     if (k === 'bags') for (const o of [-1, 0, 1]) { const px = x - Math.sin(a) * o, py = y + Math.cos(a) * o; let clash = false; this.around(Math.floor(px) + 0.5, Math.floor(py) + 0.5, 0.75, () => (clash = true)); if (!clash) ok = this.place('sandbag', px, py, a + Math.PI / 2) || ok; }
     else if (k === 'dugout') { if (this.map.solid[this.map.idx(x, y)] === 0) { this.map.dig(x, y, 1.5); this.ev('dig', r2(x), r2(y), 1.5); ok = this.map.crater[this.map.idx(x, y)] === 1; } }
-    else if (k === 'nest') { const f = this.map.freeSpot(x, y, 0.85, 1, 2); ok = this.vehicles.filter((v) => v.type === 'nest').length < 16 && hyp(f.x - x, f.y - y) < 2.2; if (ok) this.spawnVehicle('nest', f.x, f.y, a, p.team); }
+    else if (k === 'nest') { const f = this.map.freeSpot(x, y, 0.85, 1, 2); ok = this.vehicles.filter((v) => v.type === 'nest').length < (this.big ? 30 : 16) && hyp(f.x - x, f.y - y) < 2.2; if (ok) this.spawnVehicle('nest', f.x, f.y, a, p.team); }
     else if (k === 'beacon') { const f = this.map.freeSpot(x, y); ok = this.map.groundAt(f.x, f.y) !== G.DEEP; if (ok) { for (const q of this.deploys.filter((q) => q.type === 'beacon' && q.pid === p.id)) this.dropDeploy(q); this.addDeploy('beacon', f.x, f.y, p.team, p.id); } }
     if (ok) { p.scrap -= C.cost; this.ev('s', 'place', r2(x), r2(y)); }
   }
@@ -407,7 +455,7 @@ export class World {
     if (this.built.length > 900) return false;
     rot = Math.round(rot / (Math.PI / 2)) * (Math.PI / 2);
     const id = this.map.put(t, x, y, { rot, force: true }); if (id < 0) return false;
-    this.built.push([id, t, Math.floor(x), Math.floor(y), r2(rot)]); this.nav.dirty = true; this.ev('a', id, t, Math.floor(x), Math.floor(y), r2(rot)); return true;
+    this.built.push([id, t, Math.floor(x), Math.floor(y), r2(rot)]); this.nav.touch(x, y, 1); this.ev('a', id, t, Math.floor(x), Math.floor(y), r2(rot)); return true;
   }
 
   /* ---------------- vehicles, one tick ---------------- */
@@ -431,6 +479,7 @@ export class World {
         if (over > 0) { const mv = od.hp / (od.hp + d.hp), fx = d.speed === 0 ? 0 : od.speed === 0 ? 1 : mv; v.x -= (dx / l) * over * fx; v.y -= (dy / l) * over * fx; o.x += (dx / l) * over * (1 - fx); o.y += (dy / l) * over * (1 - fx); }
       }
     }
+    if (occupied && v.hp < d.hp && v.seats.some((q) => q && this.byId.get(q)?.perk === 'gloves')) v.hp = Math.min(d.hp, v.hp + 8 * dt);
     // Guns. An empty gunner seat falls to the driver.
     d.guns.forEach((g, i) => {
       const seat = v.seats[g.seat] ? g.seat : 0, sid = v.seats[seat], s = this.byId.get(sid); const st = v.guns[i], W = WEAPONS[g.w];
@@ -465,18 +514,21 @@ export class World {
       if (!boom) this.around(q.x, q.y, 1.1, (s) => { if (s.team !== q.team) boom = true; });
       if (boom) { this.dropDeploy(q); this.explode(q.x, q.y, 'mine', { pid: q.pid, team: q.team }); }
     } else if (q.type === 'medkit' || q.type === 'ammo') {
-      this.around(q.x, q.y, D.r, (s) => { if (s.team !== q.team) return; if (q.type === 'medkit') s.hp = Math.min(s.max, s.hp + 15 * dt); else { s.altT += dt * 7; } });
+      const own = q.own ? this.players.get(q.pid) : null;
+      this.around(q.x, q.y, D.r, (s) => { if (s.team !== q.team) return; if (q.type === 'medkit') this.mend(s, 15 * dt, own); else if (s.alt < this.altMax(s)) { s.altT += dt * 7; if (own && s.id !== own.lead) this.tally(own, 'resupply', dt * 7, 24); } });
+    } else if (q.type === 'aloe') this.around(q.x, q.y, D.r, (s) => { if (s.team === q.team) this.mend(s, 16 * dt, this.players.get(q.pid)); });
+    else if (q.type === 'station') { for (const v of this.vehicles) if ((v.team === q.team || v.team < 0) && v.hp < VEHICLES[v.type].hp && hyp(v.x - q.x, v.y - q.y) < D.r) { this.patchUp(v, 34 * dt, q.own ? this.players.get(q.pid) : null); if (this.tick % 14 === 0) this.ev('fix', r2(v.x), r2(v.y)); }
     } else if (q.type === 'crate' && q.age > 1.2) {
       let who = null; this.around(q.x, q.y, 1.6, (s) => { if (s.team === q.team && s.pid >= 0) who = s; });
-      if (who) { const op = this.players.get(who.pid); if (op) op.scrap = 100; this.around(q.x, q.y, 9, (s) => { if (s.team === q.team) { s.hp = s.max; s.alt = WEAPONS[KITS[s.kit].alt].mag; s.gcd = 0; s.gun.ammo = WEAPONS[s.wpn].mag; } }); this.dropDeploy(q); this.ev('s', 'pick', r2(q.x), r2(q.y)); }
+      if (who) { const op = this.players.get(who.pid); if (op) op.scrap = 100; this.around(q.x, q.y, 9, (s) => { if (s.team === q.team) { s.hp = s.max; s.alt = this.altMax(s); s.gcd = 0; s.gun.ammo = WEAPONS[s.wpn].mag; } }); this.dropDeploy(q); this.ev('s', 'pick', r2(q.x), r2(q.y)); }
     } else if (q.type === 'windup') { // toddles at the nearest enemy
       if (this.tick % 8 === 0) { let bd = 26; q.tgt = null; this.around(q.x, q.y, 26, (s, d) => { if (s.team !== q.team && d < bd && this.map.ray(q.x, q.y, s.x, s.y) >= 1) { bd = d; q.tgt = s; } }); for (const v of this.vehicles) { const d = hyp(v.x - q.x, v.y - q.y); if (v.team !== q.team && v.alt < 0.3 && v.seats.some(Boolean) && d < bd) { bd = d; q.tgt = v; } } }
       if (q.tgt) q.ang = turnTo(q.ang, Math.atan2(q.tgt.y - q.y, q.tgt.x - q.x), 5 * dt); q.x += Math.cos(q.ang) * 5.2 * dt; q.y += Math.sin(q.ang) * 5.2 * dt; if (this.map.collide(q, 0.35, 0)) q.ang += 2.5 * dt;
       let boom = q.life < 0.2 || (q.tgt && hyp(q.tgt.x - q.x, q.tgt.y - q.y) < (q.tgt.type ? 2.1 : 0.95)); if (boom && q.age > 0.4) { this.dropDeploy(q); this.explode(q.x, q.y, 'windup', { pid: q.pid, team: q.team, sid: q.by }); }
     } else if (q.type === 'party' && q.age > 1.6) {
       let who = null; this.around(q.x, q.y, 1.3, (s) => { if (s.pid >= 0) who = s; });
-      if (who) { const w = this.rng.pick(SPECIALS); who.special = { w, n: WEAPONS[w].mag }; const p = this.players.get(who.pid); if (p) { p.scrap = Math.min(100, p.scrap + 30); if (p.lead !== who.id && this.lead(p)) { this.lead(p).special = who.special; who.special = null; } } this.dropDeploy(q); this.ev('party', who.pid, WEAPONS[w].n, r2(q.x), r2(q.y)); }
-    } else if (q.type === 'scan' && this.tick % 10 === 0) this.around(q.x, q.y, D.r, (s) => { if (s.team !== q.team) s.spot = Math.max(s.spot, 1.2); });
+      if (who) { const w = this.rng.pick(SPECIALS); who.special = { w, n: WEAPONS[w].mag }; const p = this.players.get(who.pid); if (p) { this.salvage(p, 30); if (p.lead !== who.id && this.lead(p)) { this.lead(p).special = who.special; who.special = null; } } this.dropDeploy(q); this.ev('party', who.pid, WEAPONS[w].n, r2(q.x), r2(q.y)); }
+    } else if ((q.type === 'scan' || q.type === 'flare') && this.tick % 10 === 0) this.around(q.x, q.y, D.r, (s) => { if (s.team !== q.team) s.spot = Math.max(s.spot, 1.2); });
     else if ((q.type === 'turret' || q.type === 'guard' || q.type === 'core') && q.stun <= 0) this.sentry(q, dt);
   }
   sentry(q, dt) {
@@ -502,7 +554,7 @@ export class World {
   command(p, c) {
     const s = this.lead(p);
     if (c.t === 'order' && ['follow', 'hold', 'attack'].includes(c.o)) { p.order = c.o; p.ox = clamp(+c.x || 0, 1, this.map.w - 1); p.oy = clamp(+c.y || 0, 1, this.map.h - 1); if (c.o === 'hold' && s) for (const id of p.squad) { const m = this.byId.get(id); if (m) { m.ai.hx = m.x; m.ai.hy = m.y; } } }
-    else if (c.t === 'kit' && KITS[c.kit]) { p.kit = c.kit; p.gun = c.gun ? 1 : 0; }
+    else if (c.t === 'kit' && KITS[c.kit]) { p.kit = c.kit; p.lo = cleanLoadout(c.kit, c.lo || { gun: c.gun, perk: p.lo.perk }); if (Array.isArray(c.mates)) p.mates = [0, 1, 2].map((i) => (KITS[c.mates[i]] ? c.mates[i] : MATES[(i + p.id) % MATES.length])); p.style = clamp(c.style | 0, 0, 3); }
     else if (c.t === 'spawn') p.spawnAt = String(c.at || 'auto').slice(0, 12);
     else if (c.t === 'deploy') p.held = !!c.hold;
     else if (c.t === 'seat' && s?.veh) this.switchSeat(s);
@@ -521,23 +573,26 @@ export class World {
     else { const f = this.map.freeSpot(x, y, k === 'ride' ? 1.5 : 0.6, 1); if (k === 'drop') this.addDeploy('crate', f.x, f.y, p.team, p.id); else { const v = this.spawnVehicle('buggy', f.x, f.y, s.ang, p.team); v.chute = 1.8; } }
     p.tokens -= C.cost; this.ev('call', k, r2(x || s.x), r2(y || s.y), p.team, p.id);
   }
-  reinforce(p) {
+  /** One replacement. They parachute in, unless a Patch brings them back on the spot. */
+  reinforce(p, by) {
     const s = this.lead(p); if (!s) return;
-    const at = this.map.freeSpot(s.x + this.rng.range(-3, 3), s.y + this.rng.range(-3, 3));
-    const m = this.addSoldier({ team: p.team, pid: p.id, kit: MATES[(p.squad.length - 1 + p.id) % MATES.length], x: at.x, y: at.y, chute: 1.4 }); p.squad.push(m.id);
+    const at = this.map.freeSpot(s.x + this.rng.range(-3, 3), s.y + this.rng.range(-3, 3)), have = p.squad.slice(1).map((id) => this.byId.get(id)?.kit);
+    const kit = p.mates?.find((k) => { const i = have.indexOf(k); if (i < 0) return true; have.splice(i, 1); return false; }) || MATES[(p.squad.length - 1 + p.id) % MATES.length];
+    const m = this.addSoldier({ team: p.team, pid: p.id, kit, lo: { perk: p.lo.perk }, x: at.x, y: at.y, chute: by ? 0 : 1.4 }); p.squad.push(m.id);
   }
 
   /* ---------------- the tick ---------------- */
   step() {
     const dt = DT; this.tick++; this.time += dt;
     this.rehash();
-    if (!this.over) this.brains.think(dt);
+    if (!this.over) { this.brains.think(dt); this.nav.work(this.big ? 1700 : 5000); }
     for (const p of this.players.values()) {
       const s = this.lead(p);
       if (s) {
+        const st = p.st; p.eye.x = s.x; p.eye.y = s.y; st.t += dt; st.tk[s.kit] = (st.tk[s.kit] || 0) + dt; if (s.veh) { const v = this.vById.get(s.veh); if (v) st.tv[v.type] = (st.tv[v.type] || 0) + dt; } else st.m += hyp(s.vx, s.vy) * dt;
         const last = p.trail[p.trail.length - 1]; if (!s.veh && (!last || hyp(last.x - s.x, last.y - s.y) > 0.9)) { p.trail.push({ x: s.x, y: s.y }); if (p.trail.length > 40) p.trail.shift(); }
-        if (this.mode.reinforce && p.squad.length < this.opts.squad && this.time - (s.hurtT || -9) > 4) { p.rein -= dt; if (p.rein <= 0) { p.rein = 14; this.reinforce(p); } }
-      } else if (this.mode.canRespawn(p)) { p.respawn -= dt; if (p.respawn <= 0 && !p.held && !this.over) { const at = this.mode.spawnPoint(p); if (at) { this.spawnSquad(p, at); this.mode.onSpawn?.(p); } } }
+        if (this.mode.reinforce && p.squad.length < this.opts.squad && this.time - (s.hurtT || -9) > 4) { p.rein -= p.lo.perk === 'fanclub' ? dt * 1.67 : dt; if (p.rein <= 0) { p.rein = this.mode.reinEvery || 14; this.reinforce(p); } }
+      } else if (this.mode.canRespawn(p)) { p.respawn -= dt; if (p.respawn <= 0 && !p.held && !this.over) { const at = this.mode.spawnPoint(p); if (at) { this.spawnSquad(p, at); this.mode.onSpawn?.(p); if (at.id?.[0] === 'v') { const v = this.vById.get(+at.id.slice(1)), d = v && this.byId.get(v.seats[0]), o = d && this.players.get(d.pid); if (o && o !== p) this.award(o, 'ride', 1, { say: p.name }); } } } }
     }
     if (this.over) for (const s of this.soldiers) { s.inp.b = 0; s.inp.mx = s.inp.my = 0; }
     for (const s of [...this.soldiers]) if (s.hp > 0) this.stepSoldier(s, dt);
@@ -545,12 +600,12 @@ export class World {
     for (const s of this.soldiers) { const p = this.players.get(s.pid); if (s.veh || s.jet > 0 || (p && p.bot == null && p.lead === s.id)) continue; this.around(s.x, s.y, 0.8, (o, d) => { if (o !== s && !o.veh) { const u = d > 0.01 ? 1 / d : 0, push = (0.8 - d) * 0.25; s.x += (s.x - o.x) * u * push + (d < 0.01 ? 0.05 : 0); s.y += (s.y - o.y) * u * push; } }); this.map.collide(s, 0.36, 0); }
     for (const v of [...this.vehicles]) if (this.vById.has(v.id)) this.stepVehicle(v, dt);
     this.stepProjectiles(dt);
-    for (const q of [...this.deploys]) if (this.deploys.includes(q)) this.stepDeploy(q, dt);
+    for (const q of [...this.deploys]) if (!q.off) this.stepDeploy(q, dt);
     if (this.strikes.length) { const now = this.strikes; this.strikes = []; for (const k of now) { k.t -= dt; if (k.t <= 0) this.explode(k.x, k.y, k.w, k.src); else this.strikes.push(k); } }
     this.map.pads.forEach((p, i) => { if (this.padT[i] > 0) { this.padT[i] -= dt; if (this.padT[i] <= 0) { if (this.mode.id === 'ops' && p.team === 1) return; const v = this.spawnVehicle(p.type, p.x, p.y, p.ang, p.team, i); v.chute = 1.2; } } });
     // Bases patch people up.
-    if (this.tick % 15 === 0 && this.mode.id !== 'ops') this.map.bases.forEach((b, t) => this.around(b.x, b.y, b.r + 3, (s) => { if (s.team === t) { s.hp = Math.min(s.max, s.hp + 8); s.altT += 4; const p = this.players.get(s.pid); if (p && p.lead === s.id) p.scrap = Math.min(100, p.scrap + 8); } else if (this.mode.guardBases) this.hurt(s, 18, { pid: -1, team: t, w: 'world' }, b.x, b.y); }));
-    if (this.mode.id !== 'ops' && !this.over) { this.partyT -= dt; if (this.partyT <= 0) { this.partyT = 38; const f = this.map.freeSpot(this.rng.range(14, this.map.w - 14), this.rng.range(14, this.map.h - 14)); if (this.map.groundAt(f.x, f.y) !== G.DEEP) { this.addDeploy('party', f.x, f.y, -1); this.ev('call', 'party', r2(f.x), r2(f.y), -1, -1); } } }
+    if (this.tick % 15 === 0 && this.mode.id !== 'ops') this.map.bases.forEach((b, t) => this.around(b.x, b.y, b.r + 3, (s) => { if (s.team === t) { s.hp = Math.min(s.max, s.hp + 8); s.altT += 4; const p = this.players.get(s.pid); if (p && p.lead === s.id) this.salvage(p, 8); } else if (this.mode.guardBases) this.hurt(s, 18, { pid: -1, team: t, w: 'world' }, b.x, b.y); }));
+    if (this.mode.id !== 'ops' && !this.over) { this.partyT -= dt; if (this.partyT <= 0) { this.partyT = this.big ? 20 : 38; const f = this.map.freeSpot(this.rng.range(14, this.map.w - 14), this.rng.range(14, this.map.h - 14)); if (this.map.groundAt(f.x, f.y) !== G.DEEP) { this.addDeploy('party', f.x, f.y, -1); this.ev('call', 'party', r2(f.x), r2(f.y), -1, -1); } } }
     if (!this.over) this.mode.tick(dt);
   }
   end(winner, reason) { if (!this.over) { this.over = { winner, reason, at: this.time }; } }

@@ -24,9 +24,17 @@ export class Batch {
     a[o + 3] = a[o + 7] = a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1;
     if (c) { this.c[i * 3] = c.r; this.c[i * 3 + 1] = c.g; this.c[i * 3 + 2] = c.b; } return i;
   }
-  hide(i) { const o = i * 16; for (let k = 0; k < 11; k++) this.a[o + k] = 0; this.mesh.instanceMatrix.needsUpdate = true; }
   begin() { this.n = 0; }
-  end() { const m = this.mesh; m.count = this.n; if (!this.n) return; const A = m.instanceMatrix, B = m.instanceColor; A.clearUpdateRanges(); A.addUpdateRange(0, this.n * 16); A.needsUpdate = true; B.clearUpdateRanges(); B.addUpdateRange(0, this.n * 3); B.needsUpdate = true; }
+  end() { const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (!this.n) return; const A = m.instanceMatrix, B = m.instanceColor; A.clearUpdateRanges(); A.addUpdateRange(0, this.n * 16); A.needsUpdate = true; B.clearUpdateRanges(); B.addUpdateRange(0, this.n * 3); B.needsUpdate = true; }
+}
+
+/** Many things that never move, sorted into squares so only the ones around the camera are drawn. */
+const CELL = 16;
+class Scatter {
+  constructor(scene, geo, mat, w, h, cap) { this.b = new Batch(scene, geo, mat, Math.min(4200, cap)); this.cw = Math.ceil(w / CELL); this.ch = Math.ceil(h / CELL); this.cells = Array.from({ length: this.cw * this.ch }, () => []); this.dirty = true; }
+  add(x, y, z, yaw, sx, sy, sz, c) { const cell = this.cells[clamp((z / CELL) | 0, 0, this.ch - 1) * this.cw + clamp((x / CELL) | 0, 0, this.cw - 1)], it = [x, y, z, yaw, sx, sy, sz, c && c.clone()]; cell.push(it); it.cell = cell; this.dirty = true; return it; }
+  drop(it) { const i = it.cell.indexOf(it); if (i >= 0) it.cell.splice(i, 1); this.dirty = true; }
+  fill(x0, y0, x1, y1) { const b = this.b; b.begin(); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (const it of this.cells[y * this.cw + x]) b.put(...it); b.end(); this.dirty = false; }
 }
 
 const QUAD_V = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -35,7 +43,7 @@ export class Stage {
   constructor(canvas) {
     this.canvas = canvas; const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.autoClear = false;
-    this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 220); this.focus = { x: 40, y: 40 }; this.zoom = 1; this.ppu = 17; this.shake = 0; this.time = 0; this.lookQuality = 'high';
+    this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 220); this.focus = { x: 40, y: 40 }; this.zoom = 1; this.ppu = 17; this.shake = 0; this.time = 0; this.ease = 0; this.auto = true; this.pace = { t: 0, n: 0 };
     this.quadScene = new T.Scene(); this.quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.quadScene.add(this.quad);
     const sm = (frag, uniforms) => new T.ShaderMaterial({ vertexShader: QUAD_V, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
     this.brightM = sm('uniform sampler2D t; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.95, 1.7, l), 1.0); }', { t: { value: null } });
@@ -60,11 +68,18 @@ export class Stage {
     const w = Math.max(2, this.canvas.clientWidth || innerWidth), h = Math.max(2, this.canvas.clientHeight || innerHeight), dpr = Math.min(2, devicePixelRatio || 1); if (w === this.w && h === this.h && this.lastPpu === this.ppu) return;
     this.w = w; this.h = h; this.lastPpu = this.ppu; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.fit(true);
   }
+  /** Slow device? Give things up one at a time until it keeps up: sparks, then shadow detail, then fresh
+      shadows on every frame, then pixels. Nothing comes back until the next match, so it never flickers. */
+  keepUp(dt) {
+    const p = this.pace; if (!this.auto || this.ease >= 4 || document.hidden) return; if (dt > 0 && dt < 0.09) { p.t += dt; p.n++; } else p.bad = (p.bad || 0) + 1; if (p.n + (p.bad || 0) < 90) return;
+    const slow = p.t / Math.max(1, p.n) > 1 / 42 || p.bad > 20; p.t = p.n = p.bad = 0; p.slow = slow ? (p.slow || 0) + 1 : 0; if (p.slow < 2) return; p.slow = 0; this.setEase(this.ease + 1);
+  }
+  setEase(n) { this.ease = n; if (this.fx) this.fx.low = n >= 1; if (this.sun) { const m = n >= 2 ? 1024 : 1536; if (this.sun.shadow.mapSize.x !== m) { this.sun.shadow.mapSize.set(m, m); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } this.sun.shadow.autoUpdate = n < 3; } this.fit(true); }
   /** View size in world units: about the same battlefield area on a phone or a wide monitor. */
   fit(force) {
     const a = this.w / this.h, base = 25 * this.zoom, vh = a >= 1.2 ? base * 0.94 : base * Math.min(1.5, 1.05 / Math.sqrt(a)), vw = vh * a; this.vw = vw; this.vh = vh;
     const c = this.cam; c.left = -vw / 2; c.right = vw / 2; c.top = vh / 2; c.bottom = -vh / 2; c.updateProjectionMatrix();
-    const maxH = this.h * Math.min(2, devicePixelRatio || 1), rh = Math.round(Math.min(maxH, this.ppu ? 25 * this.ppu * (a >= 1.2 ? 0.94 : Math.min(1.5, 1.05 / Math.sqrt(a))) : maxH)), rw = Math.round(rh * a);
+    const maxH = this.h * Math.min(2, devicePixelRatio || 1), rh = Math.round(Math.min(maxH, this.ppu ? 25 * (this.ease >= 4 ? Math.min(this.ppu, 13) : this.ppu) * (a >= 1.2 ? 0.94 : Math.min(1.5, 1.05 / Math.sqrt(a))) : maxH)), rw = Math.round(rh * a);
     if (!force && this.rw === rw && this.rh === rh) return; this.rw = rw; this.rh = rh;
     for (const k of ['rt', 'b1', 'b2']) { this[k]?.depthTexture?.dispose(); this[k]?.dispose(); }
     this.rt = new T.WebGLRenderTarget(rw, rh, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); this.rt.depthTexture = new T.DepthTexture(rw, rh, T.UnsignedIntType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = T.NearestFilter;
@@ -77,23 +92,27 @@ export class Stage {
     this.team = teamColors.map(col);
     const sun = (this.sun = new T.DirectionalLight(th.sun, th.sunI)); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); sc.add(new T.HemisphereLight(th.sky, th.gnd, th.hemi));
     this.flashes = Array.from({ length: 3 }, () => { const l = new T.PointLight('#ffb060', 0, 15, 1.4); sc.add(l); return { l, t: 0, p: 0 }; });
-    this.paintGround(); this.buildTerrain(); this.buildScenery(); this.buildDynamic();
+    this.paintGround(); this.buildTerrain(); this.buildScenery(); this.buildDynamic(); this.pace = { t: 0, n: -90 }; if (this.ease) this.setEase(this.ease);
   }
   dispose() { if (!this.scene) return; this.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose?.(); const m = o.material; if (m && m !== this.mat) { m.map?.dispose?.(); m.dispose?.(); } }); this.groundTex?.dispose(); this.maskTex?.dispose(); this.scene = null; }
 
   paintGround() {
-    const { map, theme: th } = this, U = 10, W = map.w * U, H = map.h * U, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), im = cx.createImageData(W, H), px = new Uint32Array(im.data.buffer);
+    const { map, theme: th } = this, U = (this.U = map.w > 200 ? 8 : 10), W = map.w * U, H = map.h * U, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), im = cx.createImageData(W, H), px = new Uint32Array(im.data.buffer);
     const rgb = (h) => { const n = parseInt(h.slice(1), 16); return (255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };
     const pal = []; pal[G.GRASS] = th.grass; pal[G.SAND] = th.sand; pal[G.ROAD] = th.road; pal[G.CONCRETE] = th.conc; pal[G.DIRT] = th.dirt; pal[G.SHALLOW] = [th.sand[1], th.sand[0]]; pal[G.DEEP] = ['#2a2560', '#251f55']; pal[G.BRIDGE] = ['#a8745c', '#96654f', '#b58068']; pal[G.SNOW] = ['#eef0ff', '#e2e6fb', '#f8f8ff']; pal[G.ICE] = ['#a9d8f4', '#98cbec', '#c2e6fa']; pal[G.FLOOR] = ['#f2c6cf', '#fff0e6']; pal[G.BOARDS] = ['#b98264', '#a87457', '#c79070']; pal[G.ROCK] = [th.rock2, th.rock];
     const P = pal.map((l) => l.map(rgb)), curb = rgb(th.conc[0]), wetline = rgb('#fff6ea'), panel = rgb(th.conc[1]), N = 256, jx = new Float32Array(N * N), jy = new Float32Array(N * N), tone = new Float32Array(N * N);
     const wrap = (f, x, y) => { const u = x / N, v = y / N; return lerp(lerp(f(x, y), f(x - N, y), u), lerp(f(x, y - N), f(x - N, y - N), u), v); };
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; jx[i] = (wrap((a, b) => map.noise(a * 0.13 + 900, b * 0.13), x, y) - 0.5) * 1.5; jy[i] = (wrap((a, b) => map.noise(a * 0.13, b * 0.13 + 900), x, y) - 0.5) * 1.5; tone[i] = wrap((a, b) => map.noise(a * 0.035 + 50, b * 0.035) * 0.65 + map.noise(a * 0.12, b * 0.12 + 70) * 0.35, x, y); }
     const hard = new Set([G.ROAD, G.CONCRETE, G.FLOOR, G.BOARDS, G.BRIDGE]), g = map.ground, w = map.w;
+    // Roads are stored as squares; corners are cut at 45 degrees so a road at an angle has a clean kerb.
+    const road = (x, y) => g[clamp(y, 0, map.h - 1) * w + clamp(x, 0, w - 1)] === G.ROAD, edge = new Uint8Array(w * map.h), half = U / 2; for (let y = 0; y < map.h; y++) for (let x = 0; x < w; x++) { const r = road(x, y); for (let k = 0; k < 9; k++) if (road(x + (k % 3) - 1, y + ((k / 3) | 0) - 1) !== r) { edge[y * w + x] = 1; break; } }
+    const paved = (px, py) => { const X = Math.floor(px / U), Y = Math.floor(py / U), r = road(X, Y), fx = px - X * U, fy = py - Y * U, sx = fx < half ? -1 : 1, sy = fy < half ? -1 : 1; return (sx < 0 ? fx : U - 1 - fx) + (sy < 0 ? fy : U - 1 - fy) < half && road(X + sx, Y) !== r && road(X, Y + sy) !== r ? !r : r; };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = (y & 255) * N + (x & 255), cxl = (x / U) | 0, cyl = (y / U) | 0; let t = g[cyl * w + cxl];
+      const i = (y & 255) * N + (x & 255), cxl = (x / U) | 0, cyl = (y / U) | 0; let t = g[cyl * w + cxl], kerb = false;
+      if (edge[cyl * w + cxl]) { const r = paved(x, y); if (r) { t = G.ROAD; kerb = !(paved(x - 2, y) && paved(x + 2, y) && paved(x, y - 2) && paved(x, y + 2)); } else if (t === G.ROAD) t = g[clamp(cyl, 0, map.h - 1) * w + clamp(cxl + (x % U < half ? -1 : 1), 0, w - 1)]; }
       if (!hard.has(t)) { const X = clamp((x / U + jx[i]) | 0, 0, w - 1), Y = clamp((y / U + jy[i]) | 0, 0, map.h - 1), t2 = g[Y * w + X]; if (!hard.has(t2)) t = t2; }
       const h = Math.imul(x * 73856093 ^ y * 19349663, 2654435761) >>> 0, r = h / 4294967296, L = P[t], n = tone[i]; let c = L[n > 0.62 && L[2] ? 2 : n > 0.47 ? 0 : 1 % L.length]; if (r > 0.965) c = L[(h & 7) % L.length];
-      if (t === G.ROAD || t === G.CONCRETE) { const near = (dx, dy) => g[clamp(cyl + dy, 0, map.h - 1) * w + clamp(cxl + dx, 0, w - 1)], fx = x % U, fy = y % U; if (t === G.ROAD) { if ((fx < 2 && near(-1, 0) !== G.ROAD) || (fx >= U - 2 && near(1, 0) !== G.ROAD) || (fy < 2 && near(0, -1) !== G.ROAD) || (fy >= U - 2 && near(0, 1) !== G.ROAD)) c = curb; } else if (x % (U * 4) === 0 || y % (U * 4) === 0) c = panel; }
+      if (t === G.ROAD || t === G.CONCRETE) { if (t === G.ROAD) { if (kerb) c = curb; } else if (x % (U * 4) === 0 || y % (U * 4) === 0) c = panel; }
       else if (t === G.FLOOR) c = P[t][(((x / (U * 1)) | 0) + ((y / (U * 1)) | 0)) & 1];
       else if (t === G.BOARDS || t === G.BRIDGE) { const b = (x / 5) | 0; c = L[(Math.imul(b, 7) + ((y + b * 13) / 34 | 0)) % L.length]; if (x % 5 === 0) c = rgb('#7d5346'); }
       else if (t === G.SHALLOW && r > 0.985) c = wetline;
@@ -108,10 +127,14 @@ export class Stage {
   buildTerrain() {
     const { map, scene, theme: th } = this, { w, h } = map, wet = (t) => t === G.DEEP || t === G.BRIDGE || t === G.BOARDS;
     const cellH = (x, y) => { const t = map.ground[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)]; return wet(t) ? -1.4 : t === G.SHALLOW ? -0.34 : 0; };
-    const pos = new Float32Array((w + 1) * (h + 1) * 3), uv = new Float32Array((w + 1) * (h + 1) * 2), idx = []; let sea = 0;
-    for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) { const i = y * (w + 1) + x; pos[i * 3] = x; pos[i * 3 + 1] = (cellH(x - 1, y - 1) + cellH(x, y - 1) + cellH(x - 1, y) + cellH(x, y)) / 4; pos[i * 3 + 2] = y; uv[i * 2] = x / w; uv[i * 2 + 1] = y / h; if (x < w && y < h) { idx.push(i, i + w + 1, i + 1, i + 1, i + w + 1, i + w + 2); if ((x < 2 || y < 2 || x > w - 3 || y > h - 3) && map.ground[y * w + x] === G.DEEP) sea++; } }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const gm = new T.Mesh(geo, new T.MeshLambertMaterial({ map: this.groundTex })); gm.receiveShadow = true; scene.add(gm);
+    const H = new Float32Array((w + 3) * (h + 3)), at = (x, y) => H[(y + 1) * (w + 3) + x + 1]; for (let y = -1; y <= h + 1; y++) for (let x = -1; x <= w + 1; x++) H[(y + 1) * (w + 3) + x + 1] = (cellH(x - 1, y - 1) + cellH(x, y - 1) + cellH(x - 1, y) + cellH(x, y)) / 4;
+    let sea = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < 2 || y < 2 || x > w - 3 || y > h - 3) && map.ground[y * w + x] === G.DEEP) sea++;
+    // The ground is cut into tiles, so whatever is off screen is never sent to the graphics chip.
+    const TILE = 32, gmat = new T.MeshLambertMaterial({ map: this.groundTex }); for (let ty = 0; ty < h; ty += TILE) for (let tx = 0; tx < w; tx += TILE) {
+      const cw = Math.min(TILE, w - tx), ch = Math.min(TILE, h - ty), n = (cw + 1) * (ch + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint16Array(cw * ch * 6); let k = 0;
+      for (let y = 0; y <= ch; y++) for (let x = 0; x <= cw; x++) { const i = y * (cw + 1) + x, X = tx + x, Y = ty + y, nx = at(X - 1, Y) - at(X + 1, Y), nz = at(X, Y - 1) - at(X, Y + 1), l = Math.hypot(nx, 2, nz); pos[i * 3] = X; pos[i * 3 + 1] = at(X, Y); pos[i * 3 + 2] = Y; nor[i * 3] = nx / l; nor[i * 3 + 1] = 2 / l; nor[i * 3 + 2] = nz / l; uv[i * 2] = X / w; uv[i * 2 + 1] = Y / h; if (x < cw && y < ch) { idx.set([i, i + cw + 1, i + 1, i + 1, i + cw + 1, i + cw + 2], k); k += 6; } }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(new T.BufferAttribute(idx, 1)); const gm = new T.Mesh(geo, gmat); gm.receiveShadow = true; scene.add(gm);
+    }
     // Decks: planks over the water, with a visible south edge.
     const dp = [], du = [], dn = [], quad = (a, b, c, d, n) => { for (const p of [a, b, c, a, c, d]) { dp.push(p[0], p[1], p[2]); du.push(p[3], p[4]); dn.push(...n); } }, posts = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = map.ground[y * w + x]; if (t !== G.BRIDGE && t !== G.BOARDS) continue; quad([x, 0.01, y, x / w, y / h], [x, 0.01, y + 1, x / w, (y + 1) / h], [x + 1, 0.01, y + 1, (x + 1) / w, (y + 1) / h], [x + 1, 0.01, y, (x + 1) / w, y / h], [0, 1, 0]); const s = map.ground[Math.min(h - 1, y + 1) * w + x]; if (s === G.DEEP || s === G.SHALLOW) { quad([x, 0.01, y + 1, x / w, y / h], [x, -0.35, y + 1, x / w, (y + 0.3) / h], [x + 1, -0.35, y + 1, (x + 1) / w, (y + 0.3) / h], [x + 1, 0.01, y + 1, (x + 1) / w, y / h], [0, 0, 1]); if (x % 3 === 0) posts.push([x + 0.5, y + 0.9]); } }
@@ -133,25 +156,31 @@ export class Stage {
     const rim = build([['box', w, 0.12, 0.12, w / 2, 0.08, 0.5, th.grid, { g: 1.6 }], ['box', w, 0.12, 0.12, w / 2, 0.08, h - 0.5, th.grid, { g: 1.6 }], ['box', 0.12, 0.12, h, 0.5, 0.08, h / 2, th.grid, { g: 1.6 }], ['box', 0.12, 0.12, h, w - 0.5, 0.08, h / 2, th.grid, { g: 1.6 }]]); scene.add(new T.Mesh(rim, this.mat));
   }
   buildScenery() {
-    const { map, scene, theme: th } = this, models = scenery(th), by = {}; this.sb = {}; this.slot = [];
+    const { map, scene, theme: th } = this, models = scenery(th), by = {}; this.sb = {}; this.slot = []; this.near = ''; const scatter = (g, cap) => new Scatter(scene, build(g), this.mat, map.w, map.h, cap);
     for (const p of map.props) (by[p.t] ||= []).push(p);
     for (const t of ['sandbag']) by[t] ||= [];
-    for (const [t, list] of Object.entries(by)) { this.sb[t] = new Batch(scene, build(models[t]), this.mat, list.length + (t === 'sandbag' ? 920 : 0) + 1); for (const p of list) this.addProp(p); }
-    for (const b of Object.values(this.sb)) b.end();
+    for (const [t, list] of Object.entries(by)) { this.sb[t] = scatter(models[t], list.length + (t === 'sandbag' ? 920 : 0) + 1); for (const p of list) this.addProp(p); }
     let n = 0; for (let k = 0; k < map.mesa.length; k++) if (map.mesa[k]) n++;
-    this.rock = new Batch(scene, build(models.rockcol), this.mat, n + 1); this.rockAt = new Map(); const R1 = col(th.rock), R2 = col(th.rock2);
-    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const k = y * map.w + x, m = map.mesa[k]; if (!m) continue; const inner = Math.min(map.mesa[k - 1] || 0, map.mesa[k + 1] || 0, map.mesa[k - map.w] || 0, map.mesa[k + map.w] || 0), hh = Math.min(3.4, m * 0.55 + (inner ? map.noise(x * 0.3, y * 0.3) * 1.5 : -0.5) + map.noise(x * 1.7, y * 1.7) * 0.5); C.copy(R2).lerp(R1, clamp(hh / 3, 0, 1)); if ((x * 7 + y * 3) % 5 === 0) C.multiplyScalar(1.12); if (th.name === 'snow' && hh > 1.6) C.set('#eef0ff'); this.rockAt.set(k, this.rock.put(x + 0.5, -0.05, y + 0.5, 0, 1, hh, 1, C)); } this.rock.end();
+    this.rock = scatter(models.rockcol, n + 1); this.rockAt = new Map(); const R1 = col(th.rock), R2 = col(th.rock2);
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const k = y * map.w + x, m = map.mesa[k]; if (!m) continue; const inner = Math.min(map.mesa[k - 1] || 0, map.mesa[k + 1] || 0, map.mesa[k - map.w] || 0, map.mesa[k + map.w] || 0), hh = Math.min(3.4, m * 0.55 + (inner ? map.noise(x * 0.3, y * 0.3) * 1.5 : -0.5) + map.noise(x * 1.7, y * 1.7) * 0.5); C.copy(R2).lerp(R1, clamp(hh / 3, 0, 1)); if ((x * 7 + y * 3) % 5 === 0) C.multiplyScalar(1.12); if (th.name === 'snow' && hh > 1.6) C.set('#eef0ff'); this.rockAt.set(k, this.rock.add(x + 0.5, -0.05, y + 0.5, 0, 1, hh, 1, C)); }
     if (this.posts.length) { const pb = new Batch(scene, build(models.deckpost), this.mat, this.posts.length); for (const [x, y] of this.posts) pb.put(x, 0, y); pb.end(); }
     this.roofs = []; for (const b of map.buildings) this.addBuilding(b);
     this.wheels = map.decor.filter((d) => d.t === 'wheel').map((d) => { const parts = [], R = 6.5, cs = ['#ff3d9a', '#39e6f2', '#ffb347', '#c6ff4a']; for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283; parts.push(['box', 1.75, 0.22, 0.22, Math.cos(a) * R, Math.sin(a) * R, 0, cs[i % 4], { rz: a + 1.57, g: 1.3 }]); } for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; parts.push(['box', R, 0.1, 0.1, Math.cos(a) * R / 2, Math.sin(a) * R / 2, 0, '#cfc8ee', { rz: a }], ['ball', 1.1, 1.1, 0.9, Math.cos(a) * R, Math.sin(a) * R, 0.1, cs[i % 4], { g: 0.4 }]); } const m = new T.Mesh(build(parts), this.mat); m.position.set(d.x, 7.6, d.y); m.castShadow = true; scene.add(m); const legs = new T.Mesh(build([['box', 0.3, 8, 0.3, -1.8, 3.8, -0.6, '#8d86a8', { rz: -0.24 }], ['box', 0.3, 8, 0.3, 1.8, 3.8, -0.6, '#8d86a8', { rz: 0.24 }]]), this.mat); legs.position.set(d.x, 0, d.y); scene.add(legs); return m; });
   }
   addProp(p) {
     const b = this.sb[p.t]; if (!b || p.gone) return; const v = 0.9 + ((p.id * 37) % 20) / 90, big = ['palm', 'pine', 'cactus', 'rock', 'bush'].includes(p.t) ? v * 1.12 : 1; C.set(p.t === 'wall' || p.t === 'window' ? wallTint[p.v % wallTint.length] : '#ffffff');
-    this.slot[p.id] = [b, b.put(p.x, 0, p.y, p.rot, big, big, big, C)];
+    this.slot[p.id] = [b, b.add(p.x, 0, p.y, p.rot, big, big, big, C)];
   }
-  propAdded(p) { this.addProp(p); this.sb[p.t]?.end(); }
-  propGone(id) { const s = this.slot[id]; if (s) { s[0].hide(s[1]); this.slot[id] = null; for (const r of this.roofs) if (r.b.walls?.includes(id)) { r.lost++; if (!r.down && r.lost > r.b.walls.length * 0.4) { r.down = true; r.g.visible = false; this.onRoof?.(r.b); } } } }
-  rockGone(k) { const i = this.rockAt.get(k); if (i !== undefined) { this.rock.hide(i); this.rockAt.delete(k); } }
+  propAdded(p) { this.addProp(p); }
+  /** Refill the scenery with whatever is around the camera, when that has changed. */
+  window() {
+    const hw = this.vw / 2 + 7, hh = this.vh / SIN / 2 + 8, w = Math.ceil(this.map.w / CELL) - 1, h = Math.ceil(this.map.h / CELL) - 1, q = [(this.focus.x - hw) / CELL, (this.focus.y - hh) / CELL, (this.focus.x + hw) / CELL, (this.focus.y + hh) / CELL].map((v, i) => clamp(Math.floor(v), 0, i % 2 ? h : w)), key = q.join(), moved = key !== this.near; this.near = key;
+    for (const s of Object.values(this.sb)) if (moved || s.dirty) s.fill(...q); if (moved || this.rock.dirty) this.rock.fill(...q);
+  }
+  /** Is this spot on screen, give or take m? */
+  sees(x, y, m = 5) { return Math.abs(x - this.focus.x) < this.vw / 2 + m && Math.abs(y - this.focus.y) < this.vh / SIN / 2 + m; }
+  propGone(id) { const s = this.slot[id]; if (s) { s[0].drop(s[1]); this.slot[id] = null; for (const r of this.roofs) if (r.b.walls?.includes(id)) { r.lost++; if (!r.down && r.lost > r.b.walls.length * 0.4) { r.down = true; r.g.visible = false; this.onRoof?.(r.b); } } } }
+  rockGone(k) { const i = this.rockAt.get(k); if (i !== undefined) { this.rock.drop(i); this.rockAt.delete(k); } }
   addBuilding(b) {
     const th = this.theme, g = new T.Group(), tint = wallTint[b.style % wallTint.length], dark = '#' + col(tint).multiplyScalar(0.55).getHexString(), mid = '#' + col(tint).multiplyScalar(0.8).getHexString(), rng = this.rng, neon = [th.grid, '#39e6f2', '#ffb347', '#ff3d9a'][b.style % 4], parts = []; let top;
     if (b.solid) {
@@ -170,7 +199,7 @@ export class Stage {
   buildDynamic() {
     const sc = this.scene, mk = (g, cap, sh = true) => new Batch(sc, build(g), this.mat, cap, sh); const d = (this.d = {});
     for (const [k, g] of Object.entries(soldier)) d['s_' + k] = mk(g, k === 'leg' ? 260 : 130);
-    for (const [k, v] of Object.entries(vehicle)) for (const [part, g] of Object.entries(v)) if (Array.isArray(g) && g.length) d['v_' + k + '_' + part] = mk(g, 40);
+    for (const [k, v] of Object.entries(vehicle)) for (const [part, g] of Object.entries(v)) if (Array.isArray(g) && g.length) d['v_' + k + '_' + part] = mk(g, 32);
     for (const [k, g] of Object.entries(deploy)) d['d_' + k] = mk(g, ['chute', 'mine', 'medkit', 'ammo', 'turretBase', 'turretTop'].includes(k) ? 60 : 24);
     d.cube = mk([['box', 1, 1, 1, 0, 0, 0, '#ffffff', { t: 1 }]], 700); d.spark = mk([['box', 1, 1, 1, 0, 0, 0, '#ffffff', { t: 1, g: 1.5 }]], 900, false); d.puff = new Batch(sc, build([['ball', 1, 1, 1, 0, 0, 0, '#ffffff', { t: 1, g: 0.22 }]]), toyMaterial({ transparent: true, opacity: 0.6, depthWrite: false }), 500, false); d.ringfx = mk([['ring', 2, 2, 2, 0, 0, 0, '#ffffff', { t: 1, g: 1.4, rx: 1.57 }]], 80, false);
     d.helmet = mk([['box', 0.5, 0.24, 0.5, 0, 0.12, 0, '#ffffff', { t: 1 }], ['box', 0.16, 0.06, 0.44, 0.3, 0.06, 0, '#ffffff', { t: 1 }]], 120);
@@ -188,18 +217,20 @@ export class Stage {
   /* ---------------- one frame ---------------- */
   drawSoldier(s, o = {}) {
     const d = this.d, f = s.f, tc = s.tint || this.team[s.team], y0 = s.h || 0, a = s.ang, sc = 1.18, bob = s.moving ? Math.abs(Math.sin(s.ph)) * 0.07 : 0; let y = y0 + bob, pitch = 0, roll = 0;
-    if (s.swim) y -= 0.62; if (f & F.FLING) { pitch = -0.9; y += 0.5; } const ca = Math.cos(a), sa = Math.sin(a), at = (fx, fz) => [s.x + (ca * fx - sa * fz) * sc, s.y + (sa * fx + ca * fz) * sc];
+    if (s.swim) y -= 0.62 - (s.lift || 0); if (f & F.FLING) { pitch = -0.9; y += 0.5; } const ca = Math.cos(a), sa = Math.sin(a), at = (fx, fz) => [s.x + (ca * fx - sa * fz) * sc, s.y + (sa * fx + ca * fz) * sc];
     const cl = s.flash > 0 ? C.set('#ffffff').multiplyScalar(2.2) : tc; const leg = s.moving ? Math.sin(s.ph) * 0.75 : 0;
     if (!s.swim) for (const [z, l] of [[0.14, leg], [-0.14, -leg]]) { const [lx, ly] = at(0, z), dir = s.mv ?? a; d.s_leg.put(lx, y + 0.66 * sc, ly, dir, sc, sc, sc, null, l + pitch, 0); }
     d.s_body.put(s.x, y, s.y, a, sc, sc, sc, cl, pitch, roll); d.s_arms.put(s.x, y, s.y, a, sc, sc, sc, cl, pitch, roll); d['s_pack_' + s.kit].put(s.x, y, s.y, a, sc, sc, sc, tc, pitch, roll);
-    const skin = SKIN[s.id % SKIN.length]; d.s_head.put(s.x, y, s.y, a, sc, sc, sc, skin, pitch, roll); d.s_hat.put(s.x, y, s.y, a, sc, sc, sc, cl, pitch, roll); d['s_gun_' + (s.look || 'rifle')].put(s.x, y, s.y, a, sc, sc, sc, tc, pitch, roll);
+    const skin = SKIN[s.id % SKIN.length]; d.s_head.put(s.x, y, s.y, a, sc, sc, sc, skin, pitch, roll); d['s_hat' + (s.style || 0)].put(s.x, y, s.y, a, sc, sc, sc, cl, pitch, roll); d['s_gun_' + (s.look || 'rifle')].put(s.x, y, s.y, a, sc, sc, sc, tc, pitch, roll);
     if (o.chute) d.d_chute.put(s.x, y, s.y, 0, 1, 1, 1, tc);
   }
   drawVehicle(v, t) {
+    if (v.type === 'scoot' && v.seats & 1) this.drawSoldier({ id: v.id, team: v.team, x: v.x - Math.cos(v.ang) * 0.2, y: v.y - Math.sin(v.ang) * 0.2, h: 0.42, ang: v.ang, f: 0, kit: 'vanguard', look: 'short', swim: true, lift: 0.62 });
     const d = this.d, D = VEHICLES[v.type], P = vehicle[v.type], tc = v.team < 0 ? NEUTRAL : this.team[v.team], c = v.flash > 0 ? C.set('#ffffff').multiplyScalar(2) : tc, ca = Math.cos(v.ang), sa = Math.sin(v.ang); let y = (v.h || 0) + (D.drive === 'hover' ? 0.14 + Math.sin(t * 3 + v.id) * 0.05 : 0); const sp = hyp(v.vx, v.vy), pre = 'v_' + v.type + '_'; const lean = D.air || v.fly ? clamp((v.vx * ca + v.vy * sa) * -0.018, -0.3, 0.3) * v.alt : 0;
     if (d[pre + 'hull']) d[pre + 'hull'].put(v.x, y, v.y, v.ang, 1, 1, 1, c, lean, 0);
-    if (P.turret) { const ox = P.tx || 0; d[pre + 'turret'].put(v.x + ca * ox, y + (v.type === 'strutter' && !(v.alt > 0.3) ? Math.abs(Math.sin(v.ph)) * 0.12 : 0) - (v.type === 'strutter' ? v.alt * 1.2 : 0), v.y + sa * ox, v.type === 'strutter' && v.alt > 0.3 ? v.ang : v.tur, 1, 1, 1, c, lean, 0); }
-    if (P.gun2) d[pre + 'gun2'].put(v.x + ca * (P.g2x || 0), y, v.y + sa * (P.g2x || 0), v.seats & 2 || v.seats & 1 ? v.tur2 : v.ang, 1, 1, 1, c);
+    if (v.type === 'blimp') { const sp = (v.rot = (v.rot || 0) + (v.crewed ? 0.6 : 0.03)); for (const s of [1, -1]) { d.v_blimp_rotor.put(v.x - ca * 1.45 - sa * 0.95 * s, y + 1.3, v.y - sa * 1.45 + ca * 0.95 * s, v.ang, 1, 1, 1, null, 0, sp * s); d[s > 0 ? 'v_blimp_turret' : 'v_blimp_gun2'].put(v.x + ca * 1.1 - sa * 0.65 * s, y + 1.05, v.y + sa * 1.1 + ca * 0.65 * s, s > 0 ? v.tur : v.tur2, 1, 1, 1, c); } }
+    else if (P.turret) { const ox = P.tx || 0; d[pre + 'turret'].put(v.x + ca * ox, y + (v.type === 'strutter' && !(v.alt > 0.3) ? Math.abs(Math.sin(v.ph)) * 0.12 : 0) - (v.type === 'strutter' ? v.alt * 1.2 : 0), v.y + sa * ox, v.type === 'strutter' && v.alt > 0.3 ? v.ang : v.tur, 1, 1, 1, c, lean, 0); }
+    if (P.gun2 && v.type !== 'blimp') d[pre + 'gun2'].put(v.x + ca * (P.g2x || 0), y, v.y + sa * (P.g2x || 0), v.seats & 2 || v.seats & 1 ? v.tur2 : v.ang, 1, 1, 1, c);
     if (v.type === 'dragonfly') for (const o of [0.6]) d[pre + 'rotor'].put(v.x + ca * o, y + 1.65, v.y + sa * o, (v.rot = (v.rot || 0) + (v.crewed || v.alt > 0.1 ? 0.75 : 0.02)), 1, 1, 1, null);
     if (v.type === 'skimmer') d[pre + 'rotor'].put(v.x - ca * 1.35, y + 1.35, v.y - sa * 1.35, v.ang, 1, 1, 1, null, 0, (v.rot = (v.rot || 0) + (v.crewed ? 0.8 : 0.02)));
     if (v.type === 'strutter') {
@@ -212,7 +243,7 @@ export class Stage {
     switch (q.type) {
       case 'turret': d.d_turretBase.put(q.x, y, q.y, 0); d.d_turretTop.put(q.x, y, q.y, q.ang, 1, 1, 1, c); break;
       case 'guard': d.d_guardBase.put(q.x, y, q.y, 0, 1, 1, 1, c); d.d_guardTop.put(q.x, y, q.y, q.ang, 1, 1, 1, c); break;
-      case 'smoke': case 'scan': case 'tech': break;
+      case 'smoke': case 'scan': case 'tech': case 'aloe': break;
       case 'mine': d.d_mine.put(q.x, y, q.y, 0, 1, blink ? 1.15 : 1, 1, c); break;
       case 'party': d.d_party.put(q.x, y + Math.abs(Math.sin(t * 3)) * 0.15, q.y, t, 1.1, 1.1, 1.1, c); if (y > 0.2) d.d_chute.put(q.x, y - 1, q.y, 0, 1, 1, 1, NEUTRAL); break;
       case 'windup': d.d_windup.put(q.x, y + Math.abs(Math.sin(t * 14)) * 0.12, q.y, q.ang, 1.35, 1.35, 1.35, c, 0, Math.sin(t * 14) * 0.25); break;
@@ -226,7 +257,7 @@ export class Stage {
   render(v, dt) {
     this.size(); this.time += dt; const t = this.time, d = this.d; if (!this.scene) return;
     for (const b of Object.values(d)) b.begin(); this.rings.begin(); this.discs.begin();
-    v.draw(this, t, dt); this.fx?.draw(this, dt);
+    this.window(); v.draw(this, t, dt); this.fx?.draw(this, dt);
     for (const b of Object.values(d)) b.end(); this.rings.end(); this.discs.end();
     this.waterM.uniforms.t.value = this.gridM.uniforms.t.value = t; for (const w of this.wheels) w.rotation.z = t * 0.12;
     for (const f of this.flashes) { f.t = Math.max(0, f.t - dt * 4.5); f.l.intensity = f.p * f.t * f.t; }
@@ -235,8 +266,8 @@ export class Stage {
     this.fit(); this.shake = Math.max(0, this.shake - dt * 2.6); const sh = this.shake * this.shake * 0.55, fx = this.focus.x + Math.sin(t * 61) * sh, fz = this.focus.y + Math.cos(t * 53) * sh;
     const u = this.vh / this.rh, uz = u / SIN, sx = Math.round(fx / u) * u, sz = Math.round(fz / uz) * uz; this.cx = sx; this.cz = sz;
     this.cam.position.set(sx, 90 * SIN, sz + 90 * COS); this.cam.lookAt(sx, 0, sz); this.cam.updateMatrixWorld();
-    const R = Math.max(this.vw, this.vh / SIN) / 2 + 7, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix(); } const g = 2, D = this.theme.dir; this.sun.target.position.set(Math.round(sx / g) * g, 0, Math.round(sz / g) * g); this.sun.position.copy(this.sun.target.position).add(V1.set(D[0], D[1], D[2]).multiplyScalar(62));
-    const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam);
+    const R = Math.max(this.vw, this.vh / SIN) / 2 + 7, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix(); } const g = 2, D = this.theme.dir; this.sun.target.position.set(Math.round(sx / g) * g, 0, Math.round(sz / g) * g); this.sun.position.copy(this.sun.target.position).add(V1.set(D[0], D[1], D[2]).multiplyScalar(62)); const sun = this.sun.shadow;
+    if (this.ease >= 3) sun.needsUpdate = (this.odd = !this.odd); const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam);
     const pass = (m, to) => { this.quad.material = m; r.setRenderTarget(to); r.render(this.quadScene, this.quadCam); };
     this.brightM.uniforms.t.value = this.rt.texture; pass(this.brightM, this.b1); const bu = this.blurM.uniforms; for (let i = 0; i < 2; i++) { const k = i ? 2 : 1; bu.t.value = this.b1.texture; bu.d.value.set(k / this.b1.width, 0); pass(this.blurM, this.b2); bu.t.value = this.b2.texture; bu.d.value.set(0, k / this.b1.height); pass(this.blurM, this.b1); }
     const p = this.postM.uniforms; p.tc.value = this.rt.texture; p.td.value = this.rt.depthTexture; p.tb.value = this.b1.texture; p.res.value.set(this.rw, this.rh); p.off.value.set((fx - sx) / this.vw, -((fz - sz) * SIN) / this.vh); p.hurt.value = v.hurt || 0; p.mono.value += ((v.dead ? 0.85 : 0) - p.mono.value) * Math.min(1, dt * 3); pass(this.postM, null);

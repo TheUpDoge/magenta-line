@@ -40,7 +40,7 @@ export class Input {
       const p = this.pad; mx += p.lx; my += p.ly; if (p.rx || p.ry) this.dir = norm(p.rx, p.ry); else if (p.lx || p.ly) this.dir = norm(p.lx, p.ly); if (p.b[7]) b |= B.FIRE; if (p.b[6]) b |= B.ALT; if (p.b[4]) b |= B.GADGET; if (p.b[5] || p.b[10]) b |= B.SPRINT; if (p.b[0]) b |= B.USE; if (p.b[2]) b |= B.RELOAD; return this.done(mx, my, this.help(eye, foe, hyp(p.rx, p.ry)), b);
     }
     if (this.touching) {
-      const m = this.sticks.move, a = this.sticks.aim; mx += m.x; my += m.y; const push = hyp(a.x, a.y); if (push > 0.25) this.dir = norm(a.x, a.y); else if (m.id !== null && hyp(m.x, m.y) > 0.3) this.dir = norm(m.x, m.y); if (push > 0.62) b |= B.FIRE; else if (hyp(m.x, m.y) > 0.97 && push < 0.25) b |= B.SPRINT; return this.done(mx, my, this.help(eye, foe, push), b);
+      const m = this.sticks.move, a = this.sticks.aim; mx += m.x; my += m.y; const push = hyp(a.x, a.y); if (push > 0.25) this.dir = norm(a.x, a.y); else if (m.id !== null && hyp(m.x, m.y) > 0.3) this.dir = norm(m.x, m.y); if (this.arty) { if (b & B.ALT) b |= B.FIRE; } else if (push > 0.62) b |= B.FIRE; else if (hyp(m.x, m.y) > 0.97 && push < 0.25) b |= B.SPRINT; return this.done(mx, my, this.help(eye, foe, push), b);
     }
     const at = pick(this.mouse.x, this.mouse.y); this.dir = norm(at.x - eye.x, at.y - eye.y);
     if (this.set.scheme === 'classic') { // left walks to the pointer, right fires, both throws
@@ -48,7 +48,9 @@ export class Input {
     } else { this.goal = null; if (this.mouse.l) b |= B.FIRE; if (this.mouse.r) b |= B.ALT; if (this.mouse.m) b |= B.GADGET; }
     return this.done(mx, my, at, b);
   }
-  help(eye, foe, push) { const d = this.dir; let r = 6 + push * 9; if (foe) { const dx = foe.x - eye.x, dy = foe.y - eye.y, l = hyp(dx, dy) || 1; if ((dx * d.x + dy * d.y) / l > 0.955) return { x: foe.x, y: foe.y }; } return { x: eye.x + d.x * r, y: eye.y + d.y * r }; }
+  /** Sticks aim artillery by distance: how far you push is how far it lands, and it stays there when you let go. */
+  lob(eye, push) { const A = this.arty, d = this.dir; if (push > 0.25) this.artD = A.near + clamp((push - 0.3) / 0.7, 0, 1) * (A.throwRange - A.near); const r = this.artD || A.throwRange * 0.5; return { x: eye.x + d.x * r, y: eye.y + d.y * r }; }
+  help(eye, foe, push) { if (this.arty) return this.lob(eye, push); const d = this.dir; let r = 6 + push * 9; if (foe) { const dx = foe.x - eye.x, dy = foe.y - eye.y, l = hyp(dx, dy) || 1; if ((dx * d.x + dy * d.y) / l > 0.955) return { x: foe.x, y: foe.y }; } return { x: eye.x + d.x * r, y: eye.y + d.y * r }; }
   done(mx, my, at, b) { const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; } return { mx: clamp(mx, -1, 1), my: clamp(my, -1, 1), ax: at.x, ay: at.y, b }; }
 }
 const norm = (x, y) => { const l = hyp(x, y) || 1; return { x: x / l, y: y / l }; };
