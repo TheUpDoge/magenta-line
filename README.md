@@ -1,21 +1,28 @@
 # Magenta Line
 
-A top-down squad shooter for the browser, set in a retrowave war over the airwaves. You lead a small squad of named troopers through a campaign, or join a battlefield with 64 troopers a side, vehicles, seven classes and a career that grows with every match. Bots fill every empty place.
+[![Tests](https://github.com/TheUpDoge/magenta-line/actions/workflows/test.yml/badge.svg)](https://github.com/TheUpDoge/magenta-line/actions/workflows/test.yml)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-ff3d9a)](LICENSE)
 
-![Two sides fight over a radio tower in a 64 a side battle](docs/battle.png)
+A top-down squad shooter for the browser, set in a retrowave war over the airwaves. Lead a small squad through a campaign, or join a battlefield with 64 troopers a side, sixteen vehicles, seven classes and a career that grows with every match. Bots fill every empty place, so it is a full battle even when you are alone.
+
+![Eight seconds of play: a tower fight at an airport, a lowrider jumping a tyre wall, a battle in the snow and a biplane bombing the docks](docs/play.webp)
 
 This is an original game. Its world, factions, maps, weapons, characters, models, sound and music were made for it. It takes genre ideas from squad shooters, large-scale vehicle battlers, transforming-mech strategy games, logistics war games and artillery comedies, and copies no content from any of them.
 
 ## Play
 
+You need [Node.js](https://nodejs.org) 20 or newer.
+
 ```
+git clone https://github.com/TheUpDoge/magenta-line.git
+cd magenta-line
 npm install
 npm start
 ```
 
-Open the address it prints. Friends on the same network open the second address. There is no build step and nothing is stored on the server.
+Open the address it prints. Friends on the same network open the second one, on a computer or a phone. There is no build step.
 
-Solo play needs no server features, so `public/` also works on any static host. A static copy can still join online rooms: put the address of a running server into Play online.
+![Magenta Line on a phone: the title page, two battles and the loadout page](docs/phone.webp)
 
 | | Mouse and keyboard | Touch | Gamepad |
 |---|---|---|---|
@@ -36,7 +43,7 @@ Settings has a classic mouse scheme as well: left walks, right fires, both throw
 - **Full Spectrum**: 64 troopers a side on maps more than twice the usual size, with seven towers and every vehicle. Squads of up to four make 16 commanders a side, people or bots. Towers drain the other side, and one tower at a time goes *on the air* and counts for three. A battle takes about twelve minutes. 32 and 48 a side are there for slower devices.
 - **Operations**: eight missions with a platoon that remembers. Survivors are promoted, the fallen go on a shelf of tapes and stay there.
 - **Signal War**: hold relay towers. **Breach**: attack or defend uplinks sector by sector. **Tape Run**: steal the other side's master tape. **Skirmish**: first to 200 kills. **Long Wave**: a longer war where towers pay for units you order from headquarters, supply buses feed the towers, and it ends when an HQ falls.
-- Thirteen battle maps and eight mission maps, all destructible: props break, explosions dig craters, rock can be opened.
+- Thirteen battle maps and eight mission maps, all destructible: props break, explosions dig craters, and rock can be opened.
 - Sixteen vehicles, most of them with a trick nothing else has, and flak guns to shoot the flying ones down.
 - Building with scrap, call-ins, and party crates with things like a disco ball that rolls.
 - Bots at four skill levels that capture, crew vehicles, repair, heal, plant, defend and lead squads.
@@ -85,6 +92,19 @@ The first item in each cell is there from the start; playing the class opens the
 
 Careers and campaigns are saved in the browser you play in. There are no accounts, so they do not follow you to another device, and the server takes each player's word for their level and unlocks.
 
+## Host it
+
+`npm start` runs the whole thing, game files and match rooms, from one process. It keeps nothing on disk.
+
+| Setting | What it does |
+|---|---|
+| `PORT` | The port to listen on, 8989 unless you say otherwise |
+| `BIG_ROOMS` | How many 64 a side rooms may run at once, 4 unless you say otherwise. One costs as much as several small rooms |
+
+Behind a proxy that adds https, let WebSocket connections through to `/play`.
+
+The `public/` folder also works by itself on any static host, in any folder: the campaign, bot battles and career need no server. To play online from such a copy, open **Play online** and enter the address of a running server. If the copy is on https, the server has to be too.
+
 ## How it is put together
 
 | Path | What it does |
@@ -92,18 +112,11 @@ Careers and campaigns are saved in the browser you play in. There are no account
 | `public/js/shared/` | The whole simulation at 30 ticks a second, with no browser or Node code in it. `defs.js` has every number worth tuning, `maps.js` the maps and missions, `modes.js` the rules, `progress.js` levels, unlocks and medals, `bots.js` the AI, `world.js` the rest. |
 | `public/js/shared/host.js` | Runs one match and talks to its players. Used by the server, by solo play (in a worker) and by shared-page rooms. |
 | `public/js/client/` | Rendering (Three.js), prediction, HUD, menus, input, sound and music. |
-| `server.mjs` | Static files and match rooms over WebSocket. `PORT` sets the port, default 8989. `BIG_ROOMS` limits how many 64 a side rooms run at once, default 4. |
+| `server.mjs` | Static files and match rooms over WebSocket. |
 
 The server decides everything. Clients send inputs, predict their own trooper or vehicle with the same movement code, and replay unconfirmed inputs when an update arrives. In Full Spectrum each player is sent what is within about 60 metres (45 in a page room), plus map dots for the rest of their side and any enemy somebody has spotted. Slow devices give up sparks, shadow detail and finally pixels, one step at a time, until they keep up; Settings can turn that off.
 
-To add a weapon, add an entry in `defs.js` and give it to a kit. To add a map, add a function in `maps.js` and list it in `MAPS` and `MAP_NAMES`. The tests check that it is even for both sides, that every tower can be reached and that nothing on it lacks a model or a sound.
-
-## Tests
-
-```
-npm test                 # simulation, maps, modes, every vehicle's trick, career sums, hostile input, a 32 person server room, a 6 person page room
-npm run test:browser     # plays the page in Chromium; needs Playwright. Rooms on a shared page run against a stand-in
-```
+Want to change something? [CONTRIBUTING.md](CONTRIBUTING.md) says where things go. What changed and when is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

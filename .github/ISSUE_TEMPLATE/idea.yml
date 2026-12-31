@@ -1,0 +1,11 @@
+name: An idea
+description: A map, vehicle, weapon, mode or anything else the coast is missing
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is it, and what would it add to a match?
+      description: Everything in Magenta Line is original, so please describe your own idea and not something from another game.
+    validations:
+      required: true

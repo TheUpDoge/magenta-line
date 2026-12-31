@@ -1,0 +1,34 @@
+name: Something is broken
+description: The game crashed, got stuck, looks wrong or plays unfairly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected. A screenshot or clip helps a lot.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Mode and map
+      placeholder: Full Spectrum on Canal Nine
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: Pixel 8, Chrome 142
+    validations:
+      required: true
+  - type: dropdown
+    id: play
+    attributes:
+      label: How were you playing?
+      options: [Alone, Online or on a local network]
+  - type: textarea
+    id: log
+    attributes:
+      label: Console messages
+      description: If you know how to open the browser console, paste any red lines here.
+      render: text
