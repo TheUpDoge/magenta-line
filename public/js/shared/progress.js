@@ -32,7 +32,7 @@ export const MEDALS = [
   { id: 'onair', name: 'Drive Time', blurb: 'Take or hold the tower on the air 20 times', goal: 20, at: (c) => c.n.onair || 0 },
   { id: 'scrap', name: 'Scrap Dealer', blurb: 'Destroy 25 vehicles', goal: 25, at: (c) => c.n.wreck || 0 },
   { id: 'driver', name: 'Cruise Control', blurb: '30 minutes at the wheel or in the back', goal: 1800, unit: 's', at: (c) => sum(c.tv, Object.keys(c.tv)) },
-  { id: 'pilot', name: 'Frequent Flyer', blurb: '10 minutes in a Dragonfly, Strutter or Blimp', goal: 600, unit: 's', at: (c) => sum(c.tv, ['dragonfly', 'strutter', 'blimp']) },
+  { id: 'pilot', name: 'Frequent Flyer', blurb: '10 minutes in anything that flies', goal: 600, unit: 's', at: (c) => sum(c.tv, ['dragonfly', 'strutter', 'blimp', 'skywriter']) },
   { id: 'medic', name: 'Bedside Manner', blurb: 'Heal 5,000 health', goal: 5000, at: (c) => c.heal },
   { id: 'pit', name: 'Pit Crew', blurb: 'Repair 10,000 points of vehicle', goal: 10000, at: (c) => c.repair },
   { id: 'mixtape', name: 'Mixtape', blurb: 'Play two minutes as every class', goal: KIT_IDS.length, at: (c) => KIT_IDS.filter((k) => (c.tk[k] || 0) >= 120).length },

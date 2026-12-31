@@ -36,7 +36,7 @@ class Search {
   h(k) { const w = this.map.w, dx = Math.abs((k % w) - this.bx), dy = Math.abs(((k / w) | 0) - this.by); return Math.max(dx, dy) + 0.4142 * Math.min(dx, dy); }
   /** Look at up to n cells. Returns how many were looked at; this.over says whether the search ended. */
   run(n, most) {
-    const { map, nav, mode, need, seed } = this, { w, h, ground, solid } = map, st = this.stamp, clear = mode ? nav.clear[mode] : null; let used = 0; this.over = false;
+    const { map, nav, mode, need, seed } = this, { w, h, ground, solid } = map, st = this.stamp, clear = mode ? nav.clear[mode === 4 ? 3 : mode] : null; let used = 0; this.over = false;
     while (used < n) {
       if (!this.size || this.spent >= most) { this.over = true; break; }
       const k = this.pop(); if (this.done[k] === st) continue;
@@ -48,7 +48,7 @@ class Search {
         const X = x + DX[d], Y = y + DY[d]; if (X < 1 || Y < 1 || X >= w - 1 || Y >= h - 1) continue;
         const q = Y * w + X; if (this.done[q] === st) continue;
         let c = DC[d];
-        if (clear) { if (clear[q] < need) continue; if (clear[q] < need + 1) c *= 1.5; if (mode === 2 && solid[q]) c *= 1.6; }
+        if (clear) { if (clear[q] < need) continue; if (clear[q] < need + 1) c *= 1.5; if (mode === 2 && solid[q]) c *= 1.6; if (mode === 4) { const g = ground[q]; if (g !== G.DEEP && g !== G.SHALLOW && g !== G.BRIDGE) c *= 2.4; } }
         else {
           if (solid[q] !== S.FREE) continue;
           if (d > 3 && (solid[y * w + X] !== S.FREE || solid[Y * w + x] !== S.FREE)) continue;
@@ -82,7 +82,7 @@ export class Nav {
     this.clear = { 1: new Uint8Array(n), 2: new Uint8Array(n), 3: new Uint8Array(n) };
     this.dirty = true; this.spots = []; this.queue = []; this.now = null; this.most = Math.max(16000, n);
   }
-  /** Walkability per mode: 0 feet, 1 wheels, 2 tracks, 3 hover. */
+  /** Walkability per mode: 0 feet, 1 wheels, 2 tracks, 3 hover. Searches also know 4, a boat: like hover, but land costs more. */
   open(k, mode) {
     const s = this.map.solid[k];
     if (mode === 2) { if (s === S.FULL) return false; } else if (s !== S.FREE) return false;
@@ -111,7 +111,7 @@ export class Nav {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
       const X = cx + i, Y = cy + j; if (X < 1 || Y < 1 || X >= w - 1 || Y >= h - 1) continue;
       const k = Y * w + X;
-      if (mode ? this.clear[mode][k] >= need : this.open(k, 0)) return k;
+      if (mode ? this.clear[mode === 4 ? 3 : mode][k] >= need : this.open(k, 0)) return k;
     }
     return -1;
   }
@@ -138,7 +138,7 @@ export class Nav {
     let water = false;
     for (let s = 0; s <= n; s++) {
       const x = a.x + (dx * s) / n, y = a.y + (dy * s) / n;
-      if (mode) { if (this.clear[mode][(y | 0) * w + (x | 0)] < need) return false; }
+      if (mode) { const k = (y | 0) * w + (x | 0); if (this.clear[mode === 4 ? 3 : mode][k] < need) return false; if (mode === 4) { const g = this.map.ground[k], wet = g === G.DEEP || g === G.SHALLOW || g === G.BRIDGE; if (s && wet !== water) return false; water = wet; } }
       else {
         const p = ((y + oy) | 0) * w + ((x + ox) | 0), q = ((y - oy) | 0) * w + ((x - ox) | 0);
         if (!this.open(p, 0) || !this.open(q, 0)) return false;

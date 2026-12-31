@@ -6,7 +6,7 @@ import { KITS, VEHICLES, B } from './defs.js';
 
 export const SOLDIER_R = 0.36;
 
-/** s needs x,y,vx,vy,en,jet,kit,stun,carry,perk. inp: mx,my,b. */
+/** s needs x,y,vx,vy,en,jet,kit,stun,cold,carry,perk. inp: mx,my,b. */
 export function moveSoldier(map, s, inp, dt) {
   const kit = KITS[s.kit];
   let mx = inp.mx, my = inp.my; const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; }
@@ -15,7 +15,7 @@ export function moveSoldier(map, s, inp, dt) {
   }
   const g = map.groundAt(s.x, s.y), air = s.jet > 0;
   let sp = kit.speed;
-  if (s.stun > 0) sp *= 0.35;
+  if (s.stun > 0) sp *= 0.35; else if (s.cold > 0) sp *= 0.58;
   if (!air) { if (g === G.DEEP) sp *= 0.42; else if (g === G.SHALLOW) sp *= 0.72; else if (g === G.ROAD) sp *= 1.06; }
   if (s.carry) sp *= 0.88; if (s.perk === 'hightops') sp *= 1.06;
   s.sprint = false;
@@ -39,20 +39,36 @@ export function stepRoll(map, p, dt) {
 }
 
 export const flying = (d, v) => !!(d.air || v.fly);
-export const vehicleMode = (d, v) => (flying(d, v) && v.alt > 0.5 ? 4 : d.drive === 'hover' ? 3 : d.crush ? 2 : 1);
+export const vehicleMode = (d, v) => (flying(d, v) && v.alt > 0.5 ? 4 : d.hops && v.alt > CLEAR ? 5 : d.drive === 'hover' ? 3 : d.crush ? 2 : 1);
+/** How the route finder should think about it: a boat would rather stay wet. */
+export const routeMode = (d, v) => (d.land ? 4 : d.hops ? 1 : vehicleMode(d, v));
+const HOP = 0.8, REST = 0.9, CLEAR = 0.22; // seconds in the air, seconds between jumps, and how high is over things
+const wet = (g) => g === G.DEEP || g === G.SHALLOW || g === G.BRIDGE;
 
-/** v needs type,x,y,vx,vy,ang,tur,alt,stun,crewed. Returns speed lost in a collision. */
+/** v needs type,x,y,vx,vy,ang,tur,alt,stun,crewed, and hop,rest if it jumps. Returns speed lost in a collision. */
 export function moveVehicle(map, v, inp, dt) {
-  const d = VEHICLES[v.type], on = v.crewed && v.stun <= 0;
+  const d = VEHICLES[v.type], on = v.crewed && v.stun <= 0, was = v.alt;
   let mx = on ? inp.mx : 0, my = on ? inp.my : 0; const m = Math.min(1, hyp(mx, my));
   if (m > 0.05) { const l = hyp(mx, my); mx /= l; my /= l; }
   const aim = on ? Math.atan2(inp.ay - v.y, inp.ax - v.x) : v.tur;
-  const slow = map.groundAt(v.x, v.y) === G.SHALLOW && !d.swims && !flying(d, v) ? 0.6 : 1;
-  if (flying(d, v) || v.alt > 0.02) {
+  const g = map.groundAt(v.x, v.y), slow = d.land && !wet(g) ? d.land : g === G.SHALLOW && !d.swims && !flying(d, v) ? 0.6 : 1;
+  if (d.drive === 'rail') return onRails(map, v, d, on, mx * m, my * m, aim, dt);
+  if (d.hops) {
+    v.rest = Math.max(0, v.rest - dt); if (v.hop > 0) v.hop = Math.max(0, v.hop - dt); else if (on && inp.b & B.GADGET && v.rest <= 0) { v.hop = HOP; v.rest = HOP + REST; }
+    const u = v.hop / HOP; v.alt = 4 * u * (1 - u);
+  }
+  if (d.hops && v.alt > 0.02) v.tur = turnTo(v.tur, aim, 5 * dt); // nothing to steer with up here
+  else if (flying(d, v) || v.alt > 0.02) {
     const top = (v.cargo ? 0.72 : 1) * (d.fly || d.speed);
     const up = flying(d, v) && (on || (v.stun > 0 && v.alt > 0.5)) ? 1 : 0;
     v.alt = clamp(v.alt + (up ? 1.1 : -0.55) * dt, 0, 1);
-    if (v.alt > 0.4) { const k = 1 - Math.exp(-1.7 * dt); v.vx += (mx * m * top - v.vx) * k; v.vy += (my * m * top - v.vy) * k; if (on && (d.guns[0].seat === 0 || m > 0.05)) v.ang = turnTo(v.ang, d.guns[0].seat === 0 ? aim : Math.atan2(my, mx), d.turn * dt); }
+    if (d.glide) { // always moving: the stick only says where to, and how hard
+      if (v.alt > 0.15) {
+        let want = m > 0.05 ? Math.atan2(my, mx) : v.ang; const E = 13, cx = Math.cos(v.ang), cy = Math.sin(v.ang);
+        if ((v.x < E && cx < 0.2) || (v.x > map.w - E && cx > -0.2) || (v.y < E && cy < 0.2) || (v.y > map.h - E && cy > -0.2)) want = Math.atan2(map.h / 2 - v.y, map.w / 2 - v.x);
+        v.ang = turnTo(v.ang, want, d.turn * dt); const go = on ? top * Math.max(d.glide, m > 0.05 ? m : 0.7) : hyp(v.vx, v.vy) * 0.99, k = 1 - Math.exp(-2.4 * dt); v.vx += (Math.cos(v.ang) * go - v.vx) * k; v.vy += (Math.sin(v.ang) * go - v.vy) * k;
+      } else { v.vx *= Math.exp(-3 * dt); v.vy *= Math.exp(-3 * dt); }
+    } else if (v.alt > 0.4) { const k = 1 - Math.exp(-1.7 * dt); v.vx += (mx * m * top - v.vx) * k; v.vy += (my * m * top - v.vy) * k; if (on && (d.guns[0].seat === 0 || m > 0.05)) v.ang = turnTo(v.ang, d.guns[0].seat === 0 ? aim : Math.atan2(my, mx), d.turn * dt); }
     else { v.vx *= Math.exp(-3 * dt); v.vy *= Math.exp(-3 * dt); }
     v.tur = v.ang;
   } else if (d.drive === 'walk') {
@@ -79,6 +95,8 @@ export function moveVehicle(map, v, inp, dt) {
     if (d.guns.some((g) => g.seat === 0) || on) v.tur = turnTo(v.tur, aim, (v.type === 'slab' ? 2.4 : 5) * dt);
   }
   v.x += v.vx * dt; v.y += v.vy * dt;
+  // Coming down on top of something: slide off to the nearest open ground.
+  if (d.hops && was > CLEAR && v.alt <= CLEAR && (map.at(v.x, v.y) || map.groundAt(v.x, v.y) === G.DEEP)) { const p = map.freeSpot(v.x, v.y, d.r + 0.2, 1, 18); v.x = p.x; v.y = p.y; }
   // Each collision circle pushes the whole hull.
   const mode = vehicleMode(d, v), ca = Math.cos(v.ang), sa = Math.sin(v.ang); let bump = 0;
   for (const off of d.circ) {
@@ -89,4 +107,14 @@ export function moveVehicle(map, v, inp, dt) {
     }
   }
   return bump;
+}
+
+/** Rails: the stick picks a direction along the track, and corners look after themselves. */
+function onRails(map, v, d, on, mx, my, aim, dt) {
+  const q = map.railNear(v.x, v.y); v.tur = turnTo(v.tur, aim, 5 * dt); if (!q) { v.vx = v.vy = 0; return 0; }
+  const cx = Math.cos(q.ang), cy = Math.sin(q.ang), push = mx * cx + my * cy; let f = v.vx * cx + v.vy * cy, want = 0;
+  if (on && hyp(mx, my) > 0.1) want = Math.abs(push) > 0.3 ? Math.sign(push) : Math.abs(f) > 0.6 ? Math.sign(f) : 0;
+  f += want ? clamp(want * d.speed - f, -d.accel * 1.8 * dt, d.accel * 1.8 * dt) * (Math.sign(want) === Math.sign(f) || Math.abs(f) < 0.5 ? 0.56 : 1) : -f * (1 - Math.exp(-1.2 * dt));
+  const s = clamp(q.s + f * dt, 5, q.r.len - 5), p = map.railAt(q.r, s); if (Math.abs(s - q.s - f * dt) > 0.01) f = 0;
+  v.x = p.x; v.y = p.y; v.vx = Math.cos(p.ang) * f; v.vy = Math.sin(p.ang) * f; v.ang = turnTo(v.ang, Math.cos(p.ang - v.ang) < 0 ? p.ang + Math.PI : p.ang, d.turn * dt); return 0;
 }

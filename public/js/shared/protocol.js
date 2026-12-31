@@ -54,7 +54,7 @@ export function unpack(data) {
   return { json: JSON.parse(dec.decode(u.subarray(4, 4 + n))), snap: u.length > 4 + n ? decodeSnap(u.slice(4 + n)) : null };
 }
 /* Where on the map an event happened: index of its x. Events not listed here go to everyone. */
-const AT = { h: 4, k: 5, p: 3, l: 3, b: 3, x: 1, r: 2, s: 2, v: 3, w: 2, hv: 2, hd: 4, fix: 1 };
+const AT = { h: 4, k: 5, p: 3, l: 3, b: 3, x: 1, r: 2, s: 2, v: 3, w: 2, hv: 2, hd: 4, fix: 1, honk: 1 };
 /** Is this event worth telling someone with these eyes about? */
 export function hears(e, eyes, R, pid = -9) {
   const i = AT[e[0]]; if (i === undefined || e[i] === undefined || (e[0] === 'k' && (e[2] === pid || e[4] === pid))) return true;
@@ -66,9 +66,9 @@ export function selfState(w, p) {
   const s = w.lead(p), me = { k: p.ack || 0, l: p.lead, tk: Math.floor(p.tokens), sc: Math.floor(p.scrap), o: p.order, q: p.squad }; if (p.news.length) me.nw = p.news.splice(0);
   if (s) {
     const K = s.kit, W = WEAPONS[s.wpn], R = (v) => Math.round(v * 1000) / 1000;
-    Object.assign(me, { x: R(s.x), y: R(s.y), vx: R(s.vx), vy: R(s.vy), en: R(s.en), j: R(Math.max(0, s.jet)), fl: R(s.fling), st: s.stun > 0 ? R(s.stun) : 0, c: s.carry, am: s.gun.ammo, re: W.reload && s.gun.reload > 0 ? Math.round((1 - s.gun.reload / W.reload) * 100) : -1, w: W.n, al: s.alt, aw: WEAPONS[s.altW].n, gd: s.gad, pk: s.perk, gc: Math.max(0, Math.round(s.gcd * 10) / 10), kit: K, hp: Math.max(1, Math.round(s.hp)), mx: s.max, ch: s.chute > 0 ? 1 : 0 });
+    Object.assign(me, { x: R(s.x), y: R(s.y), vx: R(s.vx), vy: R(s.vy), en: R(s.en), j: R(Math.max(0, s.jet)), fl: R(s.fling), st: s.stun > 0 ? R(s.stun) : 0, co: s.cold > 0 ? 1 : 0, c: s.carry, am: s.gun.ammo, re: W.reload && s.gun.reload > 0 ? Math.round((1 - s.gun.reload / W.reload) * 100) : -1, w: W.n, al: s.alt, aw: WEAPONS[s.altW].n, gd: s.gad, pk: s.perk, gc: Math.max(0, Math.round(s.gcd * 10) / 10), kit: K, hp: Math.max(1, Math.round(s.hp)), mx: s.max, ch: s.chute > 0 ? 1 : 0 });
     if (s.special) me.sp = [s.special.w, s.special.n];
-    if (s.veh) { const v = w.vById.get(s.veh); if (v) { me.v = v.id; me.se = s.seat; me.g = v.guns.map((g, i) => [g.ammo, g.reload > 0 ? Math.round((1 - g.reload / WEAPONS[VEHICLES[v.type].guns[i].w].reload) * 100) : -1]); me.vs = [R(v.x), R(v.y), R(v.vx), R(v.vy), R(v.ang), R(v.tur), R(v.alt)]; } }
+    if (s.veh) { const v = w.vById.get(s.veh); if (v) { me.v = v.id; me.se = s.seat; me.g = v.guns.map((g, i) => [g.ammo, g.reload > 0 ? Math.round((1 - g.reload / WEAPONS[VEHICLES[v.type].guns[i].w].reload) * 100) : -1]); me.vs = [R(v.x), R(v.y), R(v.vx), R(v.vy), R(v.ang), R(v.tur), R(v.alt), ...(VEHICLES[v.type].hops ? [R(v.hop), R(v.rest)] : [])]; } }
     if (w.mode.canUse?.(s)) me.u = 1;
   } else me.rt = Math.max(0, Math.round(p.respawn * 10) / 10);
   return me;

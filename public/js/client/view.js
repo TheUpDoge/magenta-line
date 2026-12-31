@@ -9,7 +9,7 @@ import { DT, WEAPONS, WEAPON_IDS, KITS, VEHICLES, VEHICLE_IDS } from '../shared/
 import { G } from '../shared/map.js';
 import { lerp, hyp, angDiff, clamp } from '../shared/util.js';
 import { GUN_LOOK } from './models.js';
-import { Fx, AQ, WARM, WHITE, SMOKE, FIRE, GREEN } from './fx.js';
+import { Fx, AQ, PINK, WARM, WHITE, SMOKE, FIRE, GREEN } from './fx.js';
 
 const lerpA = (a, b, t) => a + angDiff(a, b) * t, col = (h) => new Color(h);
 const SUN = col('#ffc45e'), RED = col('#ff4d5e');
@@ -61,8 +61,8 @@ export class View {
     if (me.x === undefined) { this.pred = null; if (was && was.x !== undefined) this.say('wiped'); return; }
     if (was && was.x === undefined) this.say('spawned'); if (was && was.l !== me.l && was.x !== undefined) { this.err.x = this.err.y = 0; this.pred = null; this.say('promoted'); }
     const old = this.pred && { x: this.pred.x, y: this.pred.y }, inV = me.v || 0; let p;
-    if (inV && me.se === 0) { const v = this.snaps.at(-1).by.get(inV); if (!v) return; const q = me.vs; p = { veh: inV, type: v.type, x: q[0], y: q[1], vx: q[2], vy: q[3], ang: q[4], tur: q[5], alt: q[6], stun: v.stun ? 1 : 0, crewed: true, fly: v.fly, cargo: v.cargo }; for (const i of this.pend) moveVehicle(this.map, p, i, DT); }
-    else if (!inV) { p = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, en: me.en, jet: me.j, fling: me.fl, stun: me.st, kit: me.kit, perk: me.pk, carry: me.c }; if (!me.ch) for (const i of this.pend) moveSoldier(this.map, p, i, DT); }
+    if (inV && me.se === 0) { const v = this.snaps.at(-1).by.get(inV); if (!v) return; const q = me.vs; p = { veh: inV, type: v.type, x: q[0], y: q[1], vx: q[2], vy: q[3], ang: q[4], tur: q[5], alt: q[6], stun: v.stun ? 1 : 0, crewed: true, fly: v.fly, cargo: v.cargo, hop: q[7] || 0, rest: q[8] || 0 }; for (const i of this.pend) moveVehicle(this.map, p, i, DT); }
+    else if (!inV) { p = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, en: me.en, jet: me.j, fling: me.fl, stun: me.st, cold: me.co, kit: me.kit, perk: me.pk, carry: me.c }; if (!me.ch) for (const i of this.pend) moveSoldier(this.map, p, i, DT); }
     else p = null;
     const same = this.pred && p && (this.pred.veh || 0) === (p.veh || 0);
     if (same && old) { const dx = old.x - p.x, dy = old.y - p.y; if (hyp(dx, dy) < 4) { this.err.x += dx; this.err.y += dy; const shift = this.prev; if (shift) { shift.x -= dx; shift.y -= dy; } } else { this.err.x = this.err.y = 0; this.prev = null; } } else { this.prev = null; this.err.x = this.err.y = 0; }
@@ -83,14 +83,15 @@ export class View {
       case 'l': fx.lob(e); A.at('throw', e[3], e[4], 0.6); this.say('lob', e); break;
       case 'b': fx.roll(e); A.at('disco', e[3], e[4]); break;
       case 'r': fx.gone(e[1], e[2], e[3], e[4]); break;
-      case 'x': { const w = WEAPON_IDS[e[3]], W = WEAPONS[w]; fx.boom(e[1], e[2], W.blast || 3, w); if ((W.splash ?? W.dmg) >= 60 && w !== 'emp') this.map.dig(e[1], e[2], Math.min(3.2, (W.blast || 3) * 0.52)); A.at(w === 'emp' ? 'emp' : w === 'piano' ? 'piano' : (W.blast || 3) > 2 ? 'boom' : 'pop', e[1], e[2], clamp((W.blast || 3) / 4, 0.4, 1.4)); break; }
+      case 'x': { const w = WEAPON_IDS[e[3]], W = WEAPONS[w]; fx.boom(e[1], e[2], W.blast || 3, w); if (w === 'stomp' || w === 'scoop') { A.at(w === 'stomp' ? 'stomp' : 'splat', e[1], e[2]); break; } if ((W.splash ?? W.dmg) >= 60 && w !== 'emp') this.map.dig(e[1], e[2], Math.min(3.2, (W.blast || 3) * 0.52)); A.at(w === 'emp' ? 'emp' : w === 'piano' ? 'piano' : (W.blast || 3) > 2 ? 'boom' : 'pop', e[1], e[2], clamp((W.blast || 3) / 4, 0.4, 1.4)); break; }
       case 'h': { const s = this.ents.get(e[1]); if (e[3] === this.you) this.say('hit', { x: s?.x ?? e[4], y: s?.y ?? e[5], d: e[2] }); if (s) { s.flash = 0.09; if (e[1] === me?.l) { this.hurt = Math.min(1, this.hurt + e[2] / 55); A.play('hurt', 0.8); } } break; }
       case 'hv': { const v = this.ents.get(e[1]); if (v) { v.flash = 0.06; fx.burst('spark', e[2], e[3], 1.2 + (v.h || 0), 3, [WARM, WHITE], 5, 0.25, 0.1, 3); if (e[4] === this.you) this.say('hit', { x: e[2], y: e[3], d: 0 }); if (Math.random() < 0.5) A.at('clang', e[2], e[3], 0.5); } break; }
       case 'hd': if (e[3] === this.you) this.say('hit', { x: e[4], y: e[5], d: e[2] }); break;
       case 'k': { const s = this.ents.get(e[1]) || { x: e[5], y: e[6] }, a = Math.random() * 6.28; fx.fall({ x: e[5], y: e[6] }, col(this.colors[e[7]]), Math.cos(a), Math.sin(a)); A.at('down', s.x, s.y, 0.8); this.say('kill', { killer: e[2], w: WEAPON_IDS[e[3]], victim: e[4], team: e[7], kn: e[8], vn: e[9], sid: e[1], x: e[5], y: e[6] }); break; }
       case 'w': this.say('wreck', { x: e[2], y: e[3], type: VEHICLE_IDS[e[4]] }); break;
       case 'v': A.at('door', e[3], e[4], 0.6); break;
-      case 's': A.at(e[1], e[2], e[3], 0.8); if (e[1] === 'jet') fx.burst('spark', e[2], e[3], 0.4, 14, [AQ, WHITE], 4, 0.4, 0.2, 1); if (e[1] === 'scan') fx.ring(e[2], e[3], 24, AQ, 1); if (e[1] === 'den') fx.burst('spark', e[2], e[3], 0.8, 8, [GREEN], 3, 0.3, 0.14, 3); break;
+      case 's': A.at(e[1], e[2], e[3], 0.8); if (e[1] === 'jet') fx.burst('spark', e[2], e[3], 0.4, 14, [AQ, WHITE], 4, 0.4, 0.2, 1); if (e[1] === 'hop') fx.burst('puff', e[2], e[3], 0.3, 6, SMOKE, 4, 0.5, 0.5, 1); if (e[1] === 'scan') fx.ring(e[2], e[3], 24, AQ, 1); if (e[1] === 'den') fx.burst('spark', e[2], e[3], 0.8, 8, [GREEN], 3, 0.3, 0.14, 3); break;
+      case 'honk': { const [, x, y, a] = e; for (let i = 1; i < 5; i++) fx.ring(x + Math.cos(a) * i * 2.4, y + Math.sin(a) * i * 2.4, 1 + i * 0.7, i % 2 ? WHITE : AQ, 0.2 + i * 0.09); fx.burst('cube', x + Math.cos(a) * 2, y + Math.sin(a) * 2, 1.6, 10, [WHITE, col('#ffd1e8')], 6, 0.9, 0.2, 5); A.at('honk', x, y, 1.2); break; }
       case 'fix': fx.burst('spark', e[1] + (Math.random() - 0.5) * 2, e[2] + (Math.random() - 0.5) * 2, 1, 3, [WARM, AQ], 3, 0.3, 0.1, 4); A.at('fix', e[1], e[2], 0.3); break;
       case 'call': if (e[1] === 'strike' || e[1] === 'piano') { fx.sky(e[1], e[2], e[3]); A.at('whistle', e[2], e[3]); } this.say('call', e); break;
       default: this.say(e[0], e);
@@ -111,7 +112,7 @@ export class View {
     const k = Math.exp(-14 * dt); this.err.x *= k; this.err.y *= k; const me = this.me, L = me && this.ents.get(me.l); this.dead = !L && !!me && me.x === undefined && this.everUp;
     if (L) {
       this.everUp = true; let x = L.x, y = L.y; const P = this.pred;
-      if (P) { const q = this.prev || P; x = lerp(q.x, P.x, alpha) + this.err.x; y = lerp(q.y, P.y, alpha) + this.err.y; if (P.veh) { const v = this.ents.get(P.veh); if (v) { v.x = x; v.y = y; v.ang = lerpA(q.ang ?? P.ang, P.ang, alpha); v.tur = lerpA(q.tur ?? P.tur, P.tur, alpha); v.vx = P.vx; v.vy = P.vy; } } else { L.x = x; L.y = y; L.vx = P.vx; L.vy = P.vy; if (this.aim) L.ang = Math.atan2(this.aim.ay - y, this.aim.ax - x); } }
+      if (P) { const q = this.prev || P; x = lerp(q.x, P.x, alpha) + this.err.x; y = lerp(q.y, P.y, alpha) + this.err.y; if (P.veh) { const v = this.ents.get(P.veh); if (v) { v.x = x; v.y = y; v.ang = lerpA(q.ang ?? P.ang, P.ang, alpha); v.tur = lerpA(q.tur ?? P.tur, P.tur, alpha); v.vx = P.vx; v.vy = P.vy; if (VEHICLES[P.type].hops) v.alt = lerp(q.alt ?? P.alt, P.alt, alpha); } } else { L.x = x; L.y = y; L.vx = P.vx; L.vy = P.vy; if (this.aim) L.ang = Math.atan2(this.aim.ay - y, this.aim.ax - x); } }
       else if (me.v) { const v = this.ents.get(me.v); if (v) { x = v.x; y = v.y; } }
       this.eye = { x, y }; const v = me.v && this.ents.get(me.v); this.eyeUp = v && v.alt > 0.5; this.ride = v || null;
     } else this.ride = null;
@@ -128,7 +129,11 @@ export class View {
         if (o.f & F.BURN && Math.random() < 0.5) fx.add('spark', o.x, o.y, 1, 0, 0, 2, 0.35, 0.28, FIRE[(Math.random() * 5) | 0], { g: -3 }); if (o.f & F.JET) fx.add('spark', o.x, o.y, o.h, 0, 0, -3, 0.25, 0.25, AQ, { g: 0 }); if (o.f & F.STUN && Math.random() < 0.3) fx.add('spark', o.x, o.y, 1.7, 0, 0, 1, 0.25, 0.12, AQ, { g: 0 }); if (o.swim && o.moving && Math.random() < 0.3) fx.add('puff', o.x, o.y, 0, 0, 0, 0.4, 0.4, 0.22, WHITE);
         if (this.squad.has(o.id)) { const lead = o.id === this.me.l, r = lead ? 0.78 : 0.58; st.rings.put(o.x, 0.06, o.y, t, r, 1, r, lead ? WHITE : st.team[o.team]); st.seen.put(o.x, 0.06, o.y, t, r, 1, r, lead ? WHITE : st.team[o.team]); } else if (o.f & F.SAFE && !ops) st.rings.put(o.x, 0.06, o.y, t, 0.6, 1, 0.6, WARM);
       } else if (o.kind === 'v') {
-        const D = VEHICLES[o.type], sp = hyp(o.vx, o.vy); o.ph += sp * dt * 1.5; if (o.chute) o.h = Math.max(0, (o.h || 11) - dt * 7); else o.h = D.air || o.fly || o.carried || o.alt > 0.02 ? o.alt * (o.carried ? 3 : o.type === 'blimp' ? 7 : 5.2) : 0; st.drawVehicle(o, t);
+        const D = VEHICLES[o.type], sp = hyp(o.vx, o.vy); o.ph += sp * dt * 1.5; if (o.chute) o.h = Math.max(0, (o.h || 11) - dt * 7); else o.h = D.air || o.fly || o.carried || o.alt > 0.02 ? o.alt * (o.carried ? 3 : o.type === 'blimp' ? 7 : D.hops ? 2.7 : 5.2) : 0; st.drawVehicle(o, t);
+        if (D.glide && o.alt > 0.5 && !fx.low) for (const s of [2.5, -2.5]) fx.add('puff', o.x - Math.sin(o.ang) * s, o.y + Math.cos(o.ang) * s, o.h + 1.7, 0, 0, 0, 0.55, 0.2, o.team ? AQ : PINK, { g: 0 });
+        if (o.crewed && o.team === this.team && D.aura && hyp(o.x - this.eye.x, o.y - this.eye.y) < 18) st.rings.put(o.x, 0.05, o.y, 0, D.aura, 1, D.aura, st.team[o.team]);
+        if (o.crewed && D.aura && hyp(o.x - this.eye.x, o.y - this.eye.y) < 30 && now > (o.jingle || 0)) { if (o.jingle) this.audio.at('jingle', o.x, o.y, 0.5); o.jingle = now + 7 + Math.random() * 6; }
+        if (o.crewed && D.scan) { for (let i = 0; i < 6; i++) { const a = t * (i % 2 ? 0.9 : -0.7) + i * 1.047, r = 4 + 2.4 * Math.sin(t * 0.8 + i * 1.7); st.discs.put(o.x + Math.cos(a) * r, 0.05, o.y + Math.sin(a) * r, 0, 1.1, 1, 1.1, SPOTS[i % 4]); } if (o.team === this.team) { const r = D.scan * ((t * 0.5) % 1); st.rings.put(o.x, 0.07, o.y, 0, r, 1, r, AQ); } }
         if (o.hp < 0.45 && Math.random() < (o.hp < 0.22 ? 0.6 : 0.22)) { fx.add('puff', o.x, o.y, 1.4 + o.h, 0, 0, 2, 1, 0.45, SMOKE[2], { grow: 0.6 }); if (o.hp < 0.22) fx.add('spark', o.x, o.y, 1.4 + o.h, 0, 0, 2, 0.35, 0.35, FIRE[2], { g: -2 }); } if (o.stun && Math.random() < 0.4) fx.add('spark', o.x + Math.random() * 2 - 1, o.y + Math.random() * 2 - 1, 1.6, 0, 0, 2, 0.3, 0.15, AQ, { g: 0 });
         if (o.cargo && this.ents.has(o.cargo)) st.d.spark.put(o.x, o.h - 1, o.y, 0, 0.06, 2.4, 0.06, AQ); if (sp > 5 && o.alt < 0.2 && Math.random() < 0.35) fx.add('puff', o.x - Math.cos(o.ang) * D.len * 0.5, o.y - Math.sin(o.ang) * D.len * 0.5, 0.2, 0, 0, 0.6, 0.6, 0.3, D.swims && this.map.groundAt(o.x, o.y) === G.DEEP ? WHITE : col(st.theme.dirt[0]), { grow: 0.8 });
       } else {
@@ -155,5 +160,5 @@ export class View {
     if (m.marks) for (const [x, y, k] of m.marks) if (k === 'Extract' || k === 'Core') { const r = k === 'Extract' ? 5 : 3; st.rings.put(x, 0.05, y, t * 0.4, r, 1, r, GREEN); }
   }
 }
-const STATIC = col('#8f7fd0'), MINT = col('#b8f5d2');
+const SPOTS = ['#ff3d9a', '#39e6f2', '#ffd35a', '#c6ff4a'].map(col), STATIC = col('#8f7fd0'), MINT = col('#b8f5d2');
 const SMOKE_L = ['#d9c9ea', '#c3b0da', '#efe2f5'].map(col);

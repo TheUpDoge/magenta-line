@@ -94,7 +94,7 @@ export class World {
   /* ---------------- vehicles ---------------- */
   spawnVehicle(type, x, y, ang, team, pad = -1) {
     const d = VEHICLES[type];
-    const v = { id: this.nid() , type, team, home: team, x, y, vx: 0, vy: 0, ang, tur: ang, tur2: ang, alt: 0, fly: false, cargo: 0, carried: 0, sup: 0, shift: 0, hp: d.hp, stun: 0, seats: Array(d.seats).fill(0), guns: d.guns.map((g) => ({ ammo: WEAPONS[g.w].mag, reload: 0, cool: 0, n: 0 })), pad, idle: 0, crewed: false, chute: 0, last: null };
+    const v = { id: this.nid() , type, team, home: team, x, y, vx: 0, vy: 0, ang, tur: ang, tur2: ang, alt: 0, hop: 0, rest: 0, fly: false, cargo: 0, carried: 0, sup: 0, shift: 0, hp: d.hp, stun: 0, seats: Array(d.seats).fill(0), guns: d.guns.map((g) => ({ ammo: WEAPONS[g.w].mag, reload: 0, cool: 0, n: 0 })), pad, idle: 0, crewed: false, chute: 0, last: null };
     this.vehicles.push(v); this.vById.set(v.id, v);
     return v;
   }
@@ -171,12 +171,15 @@ export class World {
     }
     if (this.mode.towers.some((t) => hyp(t.x - s.x, t.y - s.y) < t.r + 2)) this.award(p, 'tower');
   }
+  /** What the armour lets through depends on which side of it you are on. */
+  side(v, x, y) { const F = VEHICLES[v.type].face; if (!F) return 1; const d = Math.abs(angDiff(v.ang, Math.atan2(y - v.y, x - v.x))); return d < 0.95 ? F[0] : d > 2.2 ? F[2] : F[1]; }
   hurtVehicle(v, dmg, src) {
     if (v.carried || v.hp <= 0 || dmg <= 0 || (v.crewed && v.team === src.team && !src.self)) return;
     v.hp -= dmg; v.last = src; v.hurtT = this.time; if (v.crewed && src.pid >= 0 && src.team !== v.team) this.tally(this.cred(src.pid), 'hurtride', dmg, 150);
     if (v.hp <= 0) this.wreck(v, src);
   }
   wreck(v, src) {
+    if (!this.vById.has(v.id)) return;
     if (v.cargo) this.winch(v);
     const out = v.seats.filter(Boolean).map((q) => this.byId.get(q)).filter(Boolean);
     for (const s of out) { this.leave(s); this.hurt(s, 45, { ...src, team: src.team ?? -1 }, v.x, v.y); }
@@ -203,6 +206,7 @@ export class World {
       const wall = this.map.ray(x, y, s.x, s.y) < 1 ? 0.25 : 1;
       const dmg = full * (1 - (d / R) * 0.65) * wall * (s.perk === 'pads' ? 0.7 : 1);
       if (s.id === src.sid) this.hurt(s, dmg * 0.5, { ...s0, team: -1 }, x, y); else if (src.team !== s.team) this.hurt(s, dmg, s0, x, y);
+      if (W.chill && src.team !== s.team) s.cold = W.chill;
       if (W.emp && src.team !== s.team) s.stun = Math.max(s.stun, 1.5);
       else if (full > 40 && s.hp > 0 && (src.team !== s.team || s.id === src.sid)) { // up you go
         const f = 15 * (1 - d / R) + 4, u = d > 0.05 ? 1 / d : 0; s.vx = (s.x - x) * u * f; s.vy = (s.y - y) * u * f; s.fling = 0.45; s.jet = 0;
@@ -212,7 +216,7 @@ export class World {
       if (v === direct || (v.alt > 0.6)) continue;
       const d = Math.max(0, hyp(v.x - x, v.y - y) - VEHICLES[v.type].r); if (d > R) continue;
       if (W.emp && (v.team !== src.team || !v.crewed)) { v.stun = W.emp; continue; }
-      this.hurtVehicle(v, full * (W.at ?? 0.5) * 0.9 * (1 - (d / R) * 0.6), s0);
+      this.hurtVehicle(v, full * (W.at ?? 0.5) * 0.9 * (1 - (d / R) * 0.6) * this.side(v, x, y), s0);
     }
     for (const q of [...this.deploys]) if (DEPLOYS[q.type].hp && q.hp > 0) { const d = Math.max(0, hyp(q.x - x, q.y - y) - (DEPLOYS[q.type].big || 0.4)); if (d <= R) { if (W.emp && q.team !== src.team) q.stun = W.emp; this.hurtDeploy(q, full * (1 - (d / R) * 0.5), s0); } }
     if (full >= 60) {
@@ -263,6 +267,8 @@ export class World {
     const op = this.players.get(pid); if (op && s && op.lead === s.id && W.kind !== 'flame') op.st.sh += W.pellets || 1;
     if (W.kind === 'roll') { const id = this.nid(), vx = Math.cos(ang) * W.speed, vy = Math.sin(ang) * W.speed; this.projs.push({ id, w, roll: true, x, y, vx, vy, t: W.fuse, src }); this.ev('b', id, W.n, r2(x), r2(y), r2(vx), r2(vy), W.fuse); return; }
     if (W.kind === 'sky') { const d = Math.min(26, hyp(tx - x, ty - y)), gx = x + Math.cos(ang) * d, gy = y + Math.sin(ang) * d; this.strikes.push({ t: 2, x: gx, y: gy, w, src }); this.ev('call', w, r2(gx), r2(gy), team, pid); return; }
+    if (W.kind === 'trail') { this.addDeploy(W.spawns, x, y, team, pid); this.ev('s', W.snd, r2(x), r2(y)); return; }
+    if (W.kind === 'honk') { this.honk(W, x, y, ang, s, src); return; }
     if (W.kind === 'lob') {
       if (W.near) { const j = 0.8 + hyp(tx - x, ty - y) * 0.045; tx += this.rng.range(-j, j); ty += this.rng.range(-j, j); }
       let dx = tx - x, dy = ty - y, d = hyp(dx, dy) || 1; const m = clamp(d, W.near || 0, W.throwRange); dx = (dx / d) * m; dy = (dy / d) * m;
@@ -279,6 +285,12 @@ export class World {
       this.projs.push({ id, w, x: x, y: y, ox: x, oy: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.range / sp, air, home, src });
       this.ev('p', id, W.n, r2(px), r2(py), r2(a), r2(sp), r2(W.range / sp), team, air ? 1 : 0, home, s?.id || 0);
     }
+  }
+  /** Not a gun, strictly. Everyone in front is blown off their feet, and small cars are shoved back. */
+  honk(W, x, y, ang, s, src) {
+    this.ev('honk', r2(x), r2(y), r2(ang)); const hit = (o) => Math.abs(angDiff(ang, Math.atan2(o.y - y, o.x - x))) < 0.7 && this.map.ray(x, y, o.x, o.y) >= 1;
+    this.around(x, y, W.range, (o, d) => { if (o.team === src.team || !hit(o)) return; const a = Math.atan2(o.y - y, o.x - x), f = 17 * (1 - d / W.range) + 6; o.vx = Math.cos(a) * f; o.vy = Math.sin(a) * f; o.fling = 0.55; o.jet = 0; this.hurt(o, W.dmg, src, x, y); });
+    for (const v of this.vehicles) { const d = hyp(v.x - x, v.y - y), D = VEHICLES[v.type]; if (v.team === src.team || d > W.range || v.alt > 0.5 || !D.speed || D.drive === 'rail' || !hit(v)) continue; const a = Math.atan2(v.y - y, v.x - x), f = (4200 / (D.hp + 200)) * (1 - d / W.range) + 2; v.vx += Math.cos(a) * f; v.vy += Math.sin(a) * f; }
   }
   shards(p, a, d) {
     const id = this.nid(), T = 0.5, tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
@@ -325,9 +337,10 @@ export class World {
         if (hit === 'soldier' || hit === 'vehicle' || hit === 'deploy') { const op = this.players.get(p.src.pid); if (op && op.lead === p.src.sid && W.kind !== 'flame') op.st.hi++; }
         if (hit === 'soldier') {
           let dmg = W.dmg; if (W.kind === 'bullet' && this.map.cover(obj.x, obj.y, p.ox, p.oy)) dmg *= 0.45; else if (W.kind === 'bullet' && this.map.crater[this.map.idx(obj.x, obj.y)]) dmg *= 0.7;
+          if (W.chill) obj.cold = W.chill;
           if (W.burn) { obj.burn = W.burn; obj.burnBy = { ...p.src, w: 'fire' }; }
           this.hurt(obj, dmg, p.src, p.ox, p.oy);
-        } else if (hit === 'vehicle') { const small = W.kind === 'bullet' || W.kind === 'flame'; this.hurtVehicle(obj, W.dmg * (W.at ?? 1) * (small ? VEHICLES[obj.type].armor : 1), p.src); this.ev('hv', obj.id, r2(hx), r2(hy), p.src.pid); }
+        } else if (hit === 'vehicle') { const small = W.kind === 'bullet' || W.kind === 'flame'; this.hurtVehicle(obj, W.dmg * (W.at ?? 1) * (small ? VEHICLES[obj.type].armor : 1) * this.side(obj, obj.x - ux * 5, obj.y - uy * 5), p.src); this.ev('hv', obj.id, r2(hx), r2(hy), p.src.pid); }
         else if (hit === 'deploy') this.hurtDeploy(obj, W.dmg * (W.kind === 'bullet' || W.kind === 'flame' ? DEPLOYS[obj.type].soft ?? 0.8 : 1), p.src);
         else if (hit === 'wall' && (W.blast || W.dmg > 30)) { const k = this.map.idx(hx + ux * 0.3, hy + uy * 0.3), id = this.map.prop[k]; if (id >= 0) this.hurtProp(id, W.kind === 'rocket' ? W.dmg : W.dmg * 0.4); }
         if (W.blast) { this.ev('r', p.id); this.explode(hx - ux * 0.2, hy - uy * 0.2, p.w, p.src, hit === 'vehicle' || hit === 'soldier' ? obj : null); }
@@ -342,7 +355,7 @@ export class World {
   /* ---------------- one trooper, one tick ---------------- */
   stepSoldier(s, dt) {
     const p = this.players.get(s.pid), isLead = p && p.lead === s.id, inp = isLead ? p.inp : s.inp, K = KITS[s.kit];
-    s.safe -= dt; s.stun -= dt; s.spot -= dt; s.fired -= dt; s.gcd -= dt; s.altCool -= dt; s.cloak -= dt;
+    s.safe -= dt; s.stun -= dt; s.spot -= dt; s.fired -= dt; s.gcd -= dt; s.altCool -= dt; s.cloak -= dt; s.cold -= dt;
     if (s.alt < this.altMax(s)) { s.altT += s.perk === 'fanny' ? dt * 1.5 : dt; if (s.altT > 24) { s.altT = 0; s.alt++; } }
     if (s.chute > 0) { s.chute -= dt; s.prev = inp.b; return; }
     if (s.burn > 0) { s.burn -= dt; if (this.map.groundAt(s.x, s.y) === G.DEEP || this.map.groundAt(s.x, s.y) === G.SHALLOW) s.burn = 0; this.burnTick(s, dt); if (s.hp <= 0) return; }
@@ -464,34 +477,41 @@ export class World {
     const d = VEHICLES[v.type], occupied = v.seats.some(Boolean), drv = this.occupantInput(v, 0) || { mx: 0, my: 0, ax: v.x + Math.cos(v.tur) * 9, ay: v.y + Math.sin(v.tur) * 9, b: 0 };
     v.stun -= dt; v.shift -= dt; v.crewed = !!v.seats[0];
     if (v.carried) { const c = this.vById.get(v.carried); if (c && c.cargo === v.id) { v.x = c.x; v.y = c.y; v.vx = c.vx; v.vy = c.vy; v.alt = c.alt * 0.55; v.ang = turnTo(v.ang, c.ang, dt); return; } v.carried = 0; v.alt = 0; } if (v.chute > 0) { v.chute -= dt; return; }
-    const sp0 = hyp(v.vx, v.vy), bump = moveVehicle(this.map, v, drv, dt);
+    const sp0 = hyp(v.vx, v.vy), up0 = v.hop, bump = moveVehicle(this.map, v, drv, dt), boss = this.byId.get(v.seats[0]);
+    if (d.hops) { if (v.hop > 0 && !up0) this.ev('s', 'hop', r2(v.x), r2(v.y)); else if (up0 && !v.hop) { this.explode(v.x, v.y, 'stomp', { pid: boss?.pid ?? -1, sid: boss?.id, team: v.team, sname: boss?.name }); if (!this.vById.has(v.id)) return; } }
     if (bump > 7 && !flying(d, v)) this.hurtVehicle(v, (bump - 6) * 6, { pid: -1, team: -1, w: 'world' });
     if (v.hp <= 0) return;
     // Tracks flatten fences, trees and sandbags.
     if (d.crush && sp0 > 1.5 && v.alt < 0.3) for (const off of d.circ) for (let a = 0; a < 6.28; a += 0.78) { const px = v.x + Math.cos(v.ang) * off + Math.cos(a) * d.r * 0.85, py = v.y + Math.sin(v.ang) * off + Math.sin(a) * d.r * 0.85; if (!this.map.inside(px, py)) continue; const id = this.map.prop[this.map.idx(px, py)]; if (id >= 0 && this.map.props[id].hp && PROPS_SOFT.has(this.map.props[id].t)) this.hurtProp(id, 999); }
+    // The roller goes through walls as well, as long as somebody is leaning on it.
+    if (d.flat && v.crewed && v.stun <= 0 && hyp(drv.mx, drv.my) > 0.1) for (let o = -1.3; o <= 1.3; o += 0.65) { const R = d.circ[1] + d.r + 0.4, px = v.x + Math.cos(v.ang) * R - Math.sin(v.ang) * o, py = v.y + Math.sin(v.ang) * R + Math.cos(v.ang) * o; if (!this.map.inside(px, py)) continue; const id = this.map.prop[this.map.idx(px, py)]; if (id >= 0 && this.map.props[id].hp) this.hurtProp(id, 999); }
     // Roadkill.
-    if (sp0 > 4.5 && v.alt < 0.4 && occupied) for (const off of d.circ) this.around(v.x + Math.cos(v.ang) * off, v.y + Math.sin(v.ang) * off, d.r + 0.25, (s) => { if (s.team !== v.team) { const q = this.byId.get(v.seats[0]); this.hurt(s, sp0 * 13, { pid: q?.pid ?? -1, sid: q?.id, team: v.team, w: 'ram', sname: q?.name }, v.x, v.y); } });
+    if (sp0 > (d.flat ? 1.5 : 4.5) && v.alt < 0.4 && occupied) for (const off of d.circ) this.around(v.x + Math.cos(v.ang) * off, v.y + Math.sin(v.ang) * off, d.r + 0.25, (s) => { if (s.team !== v.team) { const q = this.byId.get(v.seats[0]); this.hurt(s, sp0 * (d.flat ? 40 : 13), { pid: q?.pid ?? -1, sid: q?.id, team: v.team, w: 'ram', sname: q?.name }, v.x, v.y); } });
     for (const o of this.vehicles) {
       if (o.id <= v.id || o.carried || (o.alt > 0.5) !== (v.alt > 0.5)) continue;
       const od = VEHICLES[o.type]; if (hyp(o.x - v.x, o.y - v.y) > (d.len + od.len) / 2 + 0.6) continue;
       for (const a of d.circ) for (const b of od.circ) {
         const ax = v.x + Math.cos(v.ang) * a, ay = v.y + Math.sin(v.ang) * a, bx = o.x + Math.cos(o.ang) * b, by = o.y + Math.sin(o.ang) * b, dx = bx - ax, dy = by - ay, l = hyp(dx, dy) || 0.01, over = d.r + od.r - l;
-        if (over > 0) { const mv = od.hp / (od.hp + d.hp), fx = d.speed === 0 ? 0 : od.speed === 0 ? 1 : mv; v.x -= (dx / l) * over * fx; v.y -= (dy / l) * over * fx; o.x += (dx / l) * over * (1 - fx); o.y += (dy / l) * over * (1 - fx); }
+        if (over > 0) { const mv = od.hp / (od.hp + d.hp), fx = d.drive === 'rail' ? 0 : od.drive === 'rail' ? 1 : d.speed === 0 ? 0 : od.speed === 0 ? 1 : mv; this.grind(v, d, o, dt, sp0); this.grind(o, od, v, dt, hyp(o.vx, o.vy)); v.x -= (dx / l) * over * fx; v.y -= (dy / l) * over * fx; o.x += (dx / l) * over * (1 - fx); o.y += (dy / l) * over * (1 - fx); }
       }
     }
+    if (!this.vById.has(v.id)) return; // two things met, and this one lost
+    if (d.aura && v.crewed && this.tick % 6 === v.id % 6) this.serve(v, d, dt * 6, this.players.get(boss?.pid));
+    if (d.scan && v.crewed && v.stun <= 0 && this.tick % 15 === v.id % 15) this.around(v.x, v.y, d.scan, (s) => { if (s.team !== v.team && !(s.cloak > 0)) s.spot = Math.max(s.spot, 1.2); });
     if (occupied && v.hp < d.hp && v.seats.some((q) => q && this.byId.get(q)?.perk === 'gloves')) v.hp = Math.min(d.hp, v.hp + 8 * dt);
-    // Guns. An empty gunner seat falls to the driver.
+    // Guns. An empty gunner seat falls to the driver. Every gunner has their own aim; the first one's is the one people see.
+    let shown = false;
     d.guns.forEach((g, i) => {
-      const seat = v.seats[g.seat] ? g.seat : 0, sid = v.seats[seat], s = this.byId.get(sid); const st = v.guns[i], W = WEAPONS[g.w];
+      const seat = v.seats[g.seat] || g.own ? g.seat : 0, sid = v.seats[seat], s = this.byId.get(sid); const st = v.guns[i], W = WEAPONS[g.w];
       if (!s) { this.trigger(st, W, false, dt); return; }
       if (v.fly && g.alt) return; // that trigger works the winch in the air
       const inp = this.occupantInput(v, seat), own = g.seat === 0 || seat === 0;
       const aim = Math.atan2(inp.ay - v.y, inp.ax - v.x); let ang;
-      if (g.seat === 0) ang = flying(d, v) ? v.ang + clamp(angDiff(v.ang, aim), -0.45, 0.45) : v.tur; else { v.tur2 = turnTo(v.tur2, aim, 7 * dt); ang = v.tur2; }
-      const held = g.alt ? inp.b & B.ALT : g.seat !== 0 && seat === 0 && d.guns[0].seat === 0 ? inp.b & B.ALT : inp.b & B.FIRE;
+      if (g.seat === 0) ang = flying(d, v) ? v.ang + clamp(angDiff(v.ang, aim), -0.45, 0.45) : v.tur; else { ang = st.a = turnTo(st.a ?? v.ang, aim, 7 * dt); if (!shown) { v.tur2 = ang; shown = true; } }
+      const held = g.gad ? inp.b & B.GADGET : g.alt ? inp.b & B.ALT : g.seat !== 0 && seat === 0 && d.guns[0].seat === 0 ? inp.b & B.ALT : inp.b & B.FIRE;
       if (!own && !held) { this.trigger(st, W, false, dt); return; }
       const up = flying(d, v) && v.alt < 0.5;
-      if (this.trigger(st, W, !!held && v.stun <= 0 && !up, dt, false)) { this.shoot(g.w, v.x, v.y, ang, s, { air: !!(inp.b & B.AIR), tx: inp.ax, ty: inp.ay, muzzle: d.len * 0.5 }); s.spot = 1.5; s.fired = 0.15; }
+      if (this.trigger(st, W, !!held && v.stun <= 0 && !up, dt, false)) { this.shoot(g.w, v.x, v.y, ang, s, { air: !!(inp.b & B.AIR), tx: g.drop ? v.x + v.vx * 0.75 : inp.ax, ty: g.drop ? v.y + v.vy * 0.75 : inp.ay, muzzle: d.len * 0.5 }); s.spot = 1.5; s.fired = 0.15; }
     });
     for (const q of v.seats) { const s = this.byId.get(q); if (s && v.type === 'slab') s.spot = Math.max(s.spot, 0); }
     if (v.hp < d.hp * 0.22) { v.hp -= 7 * dt; if (v.hp <= 0) { this.wreck(v, v.last || { pid: -1, team: -1, w: 'world' }); return; } }
@@ -502,6 +522,14 @@ export class World {
       const pad = this.map.pads[v.pad];
       if (pad && v.idle > 40 && hyp(v.x - pad.x, v.y - pad.y) > 6 && !this.soldiers.some((s) => s.team === v.team && hyp(s.x - v.x, s.y - v.y) < 18)) { this.ev('w', v.id, r2(v.x), r2(v.y), d.n); this.vehicles.splice(this.vehicles.indexOf(v), 1); this.vById.delete(v.id); this.padT[v.pad] = 6; }
     }
+  }
+
+  /** The tram and the roller do not stop for parked cars. */
+  grind(v, d, o, dt, sp) { if ((d.drive !== 'rail' && !d.flat) || o.team === v.team || !v.crewed || sp < (d.flat ? 1.5 : 4)) return; const q = this.byId.get(v.seats[0]); this.hurtVehicle(o, (d.flat ? 170 : 210) * dt, { pid: q?.pid ?? -1, sid: q?.id, team: v.team, w: 'ram', sname: q?.name }); }
+  /** One scoop each: health, ammunition and a bit of bodywork for friends close by. */
+  serve(v, d, dt, p) {
+    this.around(v.x, v.y, d.aura, (s) => { if (s.team !== v.team) return; if (s.hp < s.max && this.time - (s.hurtT || -9) > 1.5) this.mend(s, 8 * dt, p); if (s.alt < this.altMax(s)) { s.altT += dt * 4; if (p) this.tally(p, 'resupply', dt * 4, 24); } });
+    for (const o of this.vehicles) if (o !== v && o.team === v.team && o.hp < VEHICLES[o.type].hp && hyp(o.x - v.x, o.y - v.y) < d.aura + 1 && this.time - (o.hurtT || -9) > 1.5) { this.patchUp(o, 16 * dt, p); if (this.tick % 12 < 6) this.ev('fix', r2(o.x), r2(o.y)); }
   }
 
   /* ---------------- deployables ---------------- */
@@ -610,4 +638,4 @@ export class World {
   }
   end(winner, reason) { if (!this.over) { this.over = { winner, reason, at: this.time }; } }
 }
-const PROPS_SOFT = new Set(['sandbag', 'crate', 'barrel', 'palm', 'pine', 'cactus', 'wreck', 'fence', 'lamp', 'arcade', 'shelf', 'umbrella', 'window']);
+const PROPS_SOFT = new Set(['sandbag', 'crate', 'barrel', 'palm', 'pine', 'cactus', 'wreck', 'fence', 'lamp', 'arcade', 'shelf', 'umbrella', 'window', 'shroom', 'tire']);

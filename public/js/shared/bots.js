@@ -4,10 +4,10 @@
 import { hyp, clamp, angDiff } from './util.js';
 import { G } from './map.js';
 import { B, WEAPONS, VEHICLES, DEPLOYS, SKILLS, UNITS } from './defs.js';
-import { vehicleMode, flying } from './move.js';
+import { routeMode, flying } from './move.js';
 
 const TARGETS = new Set(['turret', 'guard', 'den', 'core', 'hq', 'beacon']);
-const RIDES = new Set(['buggy', 'hauler', 'skimmer', 'scoot']);
+const RIDES = new Set(['buggy', 'hauler', 'skimmer', 'scoot', 'bounce', 'tram']); // get in, get there, get out
 const PIERCE = new Set(['rocket', 'bside', 'emp', 'subwoof', 'boommic']);
 
 export class Brains {
@@ -159,7 +159,8 @@ export class Brains {
 
   /* ---------------- wheels, tracks, wings ---------------- */
   drive(s, v, inp, x, y) {
-    const w = this.w, a = s.ai, d = VEHICLES[v.type], mode = vehicleMode(d, v), dist = hyp(x - v.x, y - v.y);
+    const w = this.w, a = s.ai, d = VEHICLES[v.type], mode = routeMode(d, v), dist = hyp(x - v.x, y - v.y);
+    if (d.drive === 'rail') { this.ride(v, inp, x, y); return dist; }
     if (flying(d, v)) { const l = dist || 1; inp.mx = (x - v.x) / l; inp.my = (y - v.y) / l; return dist; }
     if (a.vid !== v.id) a.vp = null;
     if ((!a.vp || hyp(a.vx - x, a.vy - y) > 5 || a.vt < w.time) && !a.vask) { a.vask = true; const id = v.id; w.nav.ask(s, x, y, mode, 2, w.big ? s.pid * 131 + 7 : 0, (P) => { a.vask = false; if (s.veh !== id) return; a.vp = P || [{ x, y }]; a.vid = id; a.vx = x; a.vy = y; a.vt = w.time + 7 + w.rng.next() * 3 + dist * 0.08; }); }
@@ -169,8 +170,18 @@ export class Brains {
     if (!(a.vct > w.time)) { if (a.vcx !== undefined && hyp(a.vcx - v.x, a.vcy - v.y) < 0.8 && v.stun <= 0) { a.stuck = (a.stuck || 0) + 1; a.back = w.time + 1.1; a.ba = v.ang + Math.PI + w.rng.range(-0.7, 0.7); a.vt = 0; } else a.stuck = Math.max(0, (a.stuck || 0) - 0.5); a.vcx = v.x; a.vcy = v.y; a.vct = w.time + 1.5; }
     if (a.back > w.time) { mx = Math.cos(a.ba); my = Math.sin(a.ba); }
     const slow = l < 5 && P.length > 1 ? 0.75 : 1; inp.mx = mx * slow; inp.my = my * slow;
+    // Hydraulics: to get loose, to land on somebody, and now and then for no reason at all.
+    if (d.hops && v.rest <= 0) { const t = a.tgt, sp = hyp(v.vx, v.vy); if (a.back > w.time || (t && sp > 6 && !(t.alt > 0.5) && hyp(v.x + v.vx * 0.75 - t.x, v.y + v.vy * 0.75 - t.y) < 2.6) || w.rng.chance(0.004)) inp.b |= B.GADGET; }
     return dist;
   }
+
+  /** Drive a tram to the stop nearest a point. Returns how far along the line that still is. */
+  ride(v, inp, x, y) {
+    const M = this.w.map, q = M.railNear(v.x, v.y); if (!q) return 0; let s = 0, bd = 1e9; for (let u = 5; u < q.r.len; u += 4) { const p = M.railAt(q.r, u), d = hyp(p.x - x, p.y - y); if (d < bd) { bd = d; s = u; } }
+    const left = s - q.s, go = Math.sign(left) * Math.min(1, Math.abs(left) / 7); if (Math.abs(left) > 2) { inp.mx = Math.cos(q.ang) * go; inp.my = Math.sin(q.ang) * go; } else inp.mx = inp.my = 0; return Math.abs(left);
+  }
+  /** Is the line any use for getting there? */
+  onLine(v, g) { const M = this.w.map, q = M.railNear(v.x, v.y); if (!q) return false; let bd = 1e9; for (let u = 5; u < q.r.len; u += 6) { const p = M.railAt(q.r, u); bd = Math.min(bd, hyp(p.x - g.x, p.y - g.y)); } return bd < 20 && hyp(v.x - g.x, v.y - g.y) > bd + 25; }
 
   /* ---------------- commanders ---------------- */
   /** Where this bot would like to be next: used to choose a spawn. */
@@ -215,28 +226,39 @@ export class Brains {
     const w = this.w, a = p.ai; if (s.carry || p.unit) return false;
     if (a.ride) { const v = w.vById.get(a.ride); if (!v || !w.canBoard(s, v) || a.rideT < w.time) { a.ride = 0; a.noride = w.time + 8; return false; } if (hyp(v.x - s.x, v.y - s.y) < VEHICLES[v.type].len * 0.4 + 2.2) { a.ride = 0; a.board = w.time; w.squadEnter(p, s, v); return true; } this.walk(s, inp, v.x, v.y, { stop: 1, sprint: true }); return true; }
     if (dg < 26 || a.noride > w.time || s.ai.tgt || g.k === 'use') return false; a.noride = w.time + 3;
-    let best = null, bs = w.big ? 32 : 24; const fliers = w.vehicles.filter((v) => v.type === 'dragonfly' && v.team === p.team && v.crewed).length;
-    for (const v of w.vehicles) { const d = VEHICLES[v.type]; if (!d.speed || v.unit || v.seats.some(Boolean) || !w.canBoard(s, v) || v.hp < d.hp * 0.3) continue; if (d.air && (v.type === 'blimp' ? !w.rng.chance(0.5) : fliers >= (w.big ? 3 : 1) || !w.rng.chance(0.3))) continue; if (v.type === 'scoot' && p.squad.length > 2) continue; if (v.type === 'hauler' && w.mode.id === 'longwave') continue; const q = hyp(v.x - s.x, v.y - s.y) * (RIDES.has(v.type) ? 1 : 0.6); if (q < bs) { bs = q; best = v; } }
+    let best = null, bs = w.big ? 32 : 24; const fliers = w.vehicles.filter((v) => VEHICLES[v.type].air && v.type !== 'blimp' && v.team === p.team && v.crewed).length;
+    for (const v of w.vehicles) { const d = VEHICLES[v.type]; if (!d.speed || v.unit || !w.canBoard(s, v) || v.hp < d.hp * 0.3) continue; if (v.seats.some(Boolean) && !(d.drive === 'rail' && v.team === p.team && hyp(v.vx, v.vy) < 3 && v.seats.filter((q) => !q).length >= p.squad.length)) continue; if (d.air && (v.type === 'blimp' ? !w.rng.chance(0.5) : fliers >= (w.big ? 4 : 1) || !w.rng.chance(d.glide ? 0.5 : 0.35))) continue; if (v.type === 'scoot' && p.squad.length > 2) continue; if (v.type === 'hauler' && w.mode.id === 'longwave') continue; if (d.drive === 'rail' && !this.onLine(v, g)) continue; if (d.land && !w.rng.chance(0.4)) continue; const q = hyp(v.x - s.x, v.y - s.y) * (d.drive === 'rail' ? 0.4 : RIDES.has(v.type) ? 1 : 0.6); if (q < bs) { bs = q; best = v; } }
     if (best) { a.ride = best.id; a.rideT = w.time + 9; return true; } return false;
   }
   pilot(p, s, inp, g) {
     const w = this.w, v = w.vById.get(s.veh), a = p.ai; if (!v) return; const D = VEHICLES[v.type]; if (D.arty) { this.shell(p, s, inp, g, v); return; }
     if (s.seat !== 0) { if (!v.seats[0]) w.switchSeat(s); }
     this.scan(s, 36); const gun = D.guns[0], W = WEAPONS[gun.w], solo = !v.seats[1]; let d = 1e9;
-    if (gun.seat === 0 || solo) { d = this.fight(s, inp, W.speed, W.range); if (d < 34 && s.ai.burst && w.time - s.ai.seen > 0.5 && D.guns.length > 1) inp.b |= B.ALT; } if (d > 1e8) { inp.ax = v.x + Math.cos(v.ang) * 9; inp.ay = v.y + Math.sin(v.ang) * 9; }
-    if (s.seat !== 0) return;
+    if (gun.seat === 0 || solo) { d = this.fight(s, inp, W.speed, W.range); if (d < (D.land ? 9 : 34) && s.ai.burst && w.time - s.ai.seen > 0.5 && D.guns.length > 1 && !D.glide) inp.b |= B.ALT; } if (d > 1e8) { inp.ax = v.x + Math.cos(v.ang) * 9; inp.ay = v.y + Math.sin(v.ang) * 9; }
     const dg = hyp(g.x - v.x, g.y - v.y);
+    if (s.seat !== 0) { const boss = w.byId.get(v.seats[0]); if (boss && boss.pid !== p.id && v.alt < 0.4 && (dg < Math.max(11, g.r + 4) || w.time - a.board > 50)) { a.noride = w.time + 15; w.squadExit(p, s); } return; } // somebody else is driving: get off at your stop
+    if (D.glide) { this.sortie(p, s, inp, g, v, dg); return; }
     if (flying(D, v)) {
       const slow = v.type === 'blimp', focus = (!slow && s.ai.tgt) || g, ang = Math.atan2(v.y - focus.y, v.x - focus.x) + 0.5, R = slow ? 6 : s.ai.tgt ? 15 : 10, tx = clamp(focus.x + Math.cos(ang) * R, 4, w.map.w - 4), ty = clamp(focus.y + Math.sin(ang) * R, 4, w.map.h - 4), l = hyp(tx - v.x, ty - v.y); inp.mx = (tx - v.x) / Math.max(l, 6); inp.my = (ty - v.y) / Math.max(l, 6);
       if (!s.ai.tgt) { inp.ax = g.x; inp.ay = g.y; } if ((!slow && w.time - a.board > 55 && !s.ai.tgt && dg < 16) || v.hp < D.hp * 0.25) { a.noride = w.time + 25; w.squadExit(p, s); } return;
     }
+    if (D.drive === 'rail') { if (w.time - a.board < 5 && v.seats.includes(0)) return; if (this.ride(v, inp, g.x, g.y) < 3) { a.noride = w.time + 20; w.squadExit(p, s); } return; }
     const wreck = g.k === 'wreck' && dg < 24;
     if ((s.ai.stuck || 0) >= 4 || (v.hp < D.hp * 0.2 && w.time - (v.hurtT || -9) < 2)) { s.ai.stuck = 0; a.noride = w.time + 15; w.squadExit(p, s); return; }
     if (wreck && !s.ai.tgt) { inp.ax = g.x; inp.ay = g.y; if (w.map.ray(v.x, v.y, v.x + (g.x - v.x) * (1 - 3.4 / dg), v.y + (g.y - v.y) * (1 - 3.4 / dg)) >= 1) { inp.b |= B.FIRE | B.ALT; if (RIDES.has(v.type) && v.type !== 'skimmer') w.squadExit(p, s); return; } }
     if (g.k === 'use' ? dg < 9 : RIDES.has(v.type) && dg < Math.max(4, g.r)) { if (w.map.groundAt(v.x, v.y) !== G.DEEP) { a.noride = w.time + 12; w.squadExit(p, s); return; } }
-    if (s.ai.tgt && d < 22 && !RIDES.has(v.type) && a.push === false) { if (d < 9) { inp.mx = (v.x - s.ai.tgt.x) / d; inp.my = (v.y - s.ai.tgt.y) / d; } return; }
+    if (s.ai.tgt && d < Math.min(22, W.range * 0.75) && !RIDES.has(v.type) && a.push === false) { if (d < 9) { inp.mx = (v.x - s.ai.tgt.x) / d; inp.my = (v.y - s.ai.tgt.y) / d; } return; }
     if (!(a.pushT > w.time)) { a.pushT = w.time + 3; a.push = w.rng.chance(0.6); }
     if (dg > Math.max(2.5, g.r * 0.6)) this.drive(s, v, inp, g.x, g.y);
+  }
+  /** A plane that cannot stop: run at the target, let go of everything over it, fly on, turn round. */
+  sortie(p, s, inp, g, v, dg) {
+    const w = this.w, a = p.ai, t = s.ai.tgt || g, l = hyp(t.x - v.x, t.y - v.y) || 1, hx = v.x + v.vx * 0.75, hy = v.y + v.vy * 0.75;
+    if (l < 11 && !(a.pass > w.time)) a.pass = w.time + 1.8; if (a.pass > w.time) { inp.mx = Math.cos(v.ang); inp.my = Math.sin(v.ang); } else { inp.mx = (t.x - v.x) / l; inp.my = (t.y - v.y) / l; }
+    if (!s.ai.tgt) { inp.ax = v.x + Math.cos(v.ang) * 12; inp.ay = v.y + Math.sin(v.ang) * 12; }
+    let hit = false; w.around(hx, hy, 3.4, (o) => { if (o.team !== p.team) hit = true; }); if (!hit) hit = w.vehicles.some((o) => o.team !== p.team && o.alt < 0.4 && o.seats.some(Boolean) && hyp(o.x - hx, o.y - hy) < 3.6); if (hit) inp.b |= B.ALT;
+    if (v.hp < VEHICLES[v.type].hp * 0.4 && dg < 30) inp.b |= B.GADGET;
+    if ((w.time - a.board > 70 && !s.ai.tgt && dg < 14) || v.hp < VEHICLES[v.type].hp * 0.2) { a.noride = w.time + 25; w.squadExit(p, s); }
   }
   /** Artillery: park well behind the goal and drop shells on whoever has been seen near it. */
   shell(p, s, inp, g, v) {
@@ -261,7 +283,7 @@ export class Brains {
     if (w.mode.buyUnit && w.time > 8) {
       const team = [...w.players.values()].filter((u) => u.unit && u.team === p.team), held = w.mode.held(p.team);
       if (!team.some((u) => u.unit.k === 'bus') && held > 0) { w.mode.buyUnit(p, 'bus', 'haul'); return; }
-      const k = held >= 3 && w.rng.chance(0.6) ? 'slab' : w.rng.pick(['rifles', 'rifles', 'hunters', 'coupe']); if (p.tokens >= UNITS[k].cost) w.mode.buyUnit(p, k, held >= 3 && w.rng.chance(0.7) ? 'assault' : 'capture'); return;
+      const k = held >= 3 && w.rng.chance(0.6) ? w.rng.pick(['slab', 'slab', 'roller']) : w.rng.pick(['rifles', 'rifles', 'hunters', 'coupe', 'show']); if (p.tokens >= UNITS[k].cost) w.mode.buyUnit(p, k, held >= 3 && w.rng.chance(0.7) ? 'assault' : 'capture'); return;
     }
     if (p.tokens >= 150 && p.squad.length === 1 && w.opts.squad > 1 && w.rng.chance(0.4)) { w.callIn(p, 'squad'); return; }
     const t = s.ai.tgt; if (p.tokens >= 500 && t && w.rng.chance(0.35)) { let n = 0; w.around(t.x, t.y, 6, (o) => { if (o.team !== p.team) n++; }); if ((n >= 3 || t.seats) && hyp(t.x - s.x, t.y - s.y) > 9) w.callIn(p, 'strike', t.x, t.y); }

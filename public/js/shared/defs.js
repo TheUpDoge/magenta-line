@@ -62,6 +62,15 @@ export const WEAPONS = {
   piano:    { name: 'Grand Piano', kind: 'sky', dmg: 700, blast: 6.5, splash: 420, rof: 1, mag: 1, at: 1.4, snd: 'throw' },
   strike:   { name: 'Fireworks show', dmg: 240, blast: 4.6, splash: 130, at: 1 }, wreck: { name: 'Wreck', dmg: 90, blast: 3.6, splash: 60 },
   world:    { name: 'The coast' },
+  // What the second garage brought with it.
+  scoop:    { name: 'Scoop cannon', dmg: 28, blast: 1.7, splash: 16, chill: 2.4, rof: 2.8, speed: 36, spread: 0.03, range: 30, mag: 12, reload: 2.2, at: 1.6, snd: 'scoop' },
+  laser:    { name: 'Laser rack', dmg: 13, rof: 12, speed: 125, spread: 0.022, range: 54, mag: 60, reload: 2.4, at: 2.4, glow: 1, snd: 'laser' },
+  wax:      { name: 'Hot wax', dmg: 10, rof: 15, kind: 'flame', speed: 19, spread: 0.2, range: 10.5, mag: 90, reload: 2.8, burn: 2.5, at: 1.1, snd: 'flame' },
+  quill:    { name: 'Feather cannon', dmg: 21, rof: 2.4, pellets: 4, speed: 56, spread: 0.08, range: 34, mag: 10, reload: 2.2, at: 1.9, snd: 'shotgun' },
+  honk:     { name: 'Honk', kind: 'honk', dmg: 14, range: 11, rof: 0.5, mag: 1, reload: 5, snd: 'honk' },
+  bomb:     { name: 'Paint bombs', kind: 'lob', dmg: 130, blast: 4.4, throwRange: 22, rof: 2.6, mag: 4, reload: 8, at: 1.1, snd: 'throw' },
+  script:   { name: 'Skywriting', kind: 'trail', spawns: 'smoke', rof: 1.9, mag: 6, reload: 14, snd: 'jet' },
+  stomp:    { name: 'Bounce', dmg: 58, blast: 3.1, splash: 58, at: 0.9 },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 WEAPON_IDS.forEach((id, i) => { WEAPONS[id].id = id; WEAPONS[id].n = i; WEAPONS[id].kind ??= 'bullet'; });
@@ -131,11 +140,13 @@ export const DEPLOYS = {
 };
 export const DEPLOY_IDS = Object.keys(DEPLOYS);
 
-/* Vehicles. armor = share of small-arms damage that gets through. circ = collision circles along the hull. */
+/* Vehicles. armor = share of small-arms damage that gets through. circ = collision circles along the hull.
+   face = what gets through from the front, the side and behind. guns: alt and gad say which button fires
+   them, own means the driver cannot work it from their seat. */
 export const VEHICLES = {
   buggy:  { name: 'Coupe', hp: 260, armor: 0.5, speed: 15, accel: 15, turn: 3.1, grip: 5, drive: 'wheel', seats: 4, r: 0.85, circ: [-0.75, 0.75], len: 3.1, wid: 1.7, guns: [{ seat: 1, w: 'vmg' }], zoom: 1.2 },
   hauler: { name: 'Tour Bus', hp: 760, armor: 0.14, speed: 10.5, accel: 8, turn: 2, grip: 8, drive: 'wheel', seats: 6, r: 1.1, circ: [-1.3, 0, 1.3], len: 4.9, wid: 2.3, guns: [{ seat: 1, w: 'auto' }], spawn: true, zoom: 1.2 },
-  slab:   { name: 'Slab', hp: 1050, armor: 0.05, speed: 7.6, accel: 9, turn: 1.9, grip: 12, drive: 'track', seats: 3, r: 1.3, circ: [-0.9, 0.9], len: 4.4, wid: 2.8, guns: [{ seat: 0, w: 'shell' }, { seat: 1, w: 'coax' }], crush: true, zoom: 1.3, wait: 38, pay: 350 },
+  slab:   { name: 'Slab', hp: 1050, armor: 0.05, speed: 7.6, accel: 9, turn: 1.9, grip: 12, drive: 'track', seats: 3, r: 1.3, circ: [-0.9, 0.9], len: 4.4, wid: 2.8, guns: [{ seat: 0, w: 'shell' }, { seat: 1, w: 'coax' }], crush: true, face: [0.8, 1, 1.35], zoom: 1.3, wait: 38, pay: 350 },
   // Walks on two long legs, or folds them and flies. In the air it can winch up a friendly vehicle.
   strutter: { name: 'Strutter', hp: 560, armor: 0.12, speed: 5.6, fly: 14.5, accel: 16, turn: 4, grip: 9, drive: 'walk', seats: 3, r: 0.95, circ: [0], len: 1.9, wid: 1.9, guns: [{ seat: 0, w: 'coax' }, { seat: 0, w: 'pods', alt: true }], crush: true, zoom: 1.2 },
   skimmer: { name: 'Skimmer', hp: 340, armor: 0.35, speed: 13.5, accel: 11, turn: 3.4, grip: 1.5, drive: 'hover', seats: 4, r: 1.05, circ: [-0.8, 0.8], len: 3.6, wid: 2.1, guns: [{ seat: 0, w: 'plasma' }], swims: true, zoom: 1.25 },
@@ -147,6 +158,20 @@ export const VEHICLES = {
   woofer: { name: 'Woofer', hp: 520, armor: 0.2, speed: 8.6, accel: 7, turn: 1.8, grip: 9, drive: 'wheel', seats: 3, r: 1.15, circ: [-1.2, 0, 1.2], len: 4.6, wid: 2.3, guns: [{ seat: 0, w: 'woof' }], zoom: 1.75, arty: true, wait: 45, pay: 300 },
   // Slow, huge and lovely. Your side can jump out of it.
   blimp:  { name: 'Blimp', hp: 1700, armor: 0.3, speed: 6.4, accel: 4, turn: 1.1, grip: 1, drive: 'air', seats: 8, r: 1.9, circ: [-2.4, 0, 2.4], len: 8.5, wid: 4, guns: [{ seat: 1, w: 'chain' }, { seat: 2, w: 'chain' }], air: true, spawn: true, zoom: 1.6, wait: 100, pay: 500 },
+  // A lowrider with too much hydraulics. Jumps walls, ditches and other cars, and lands on people.
+  bounce: { name: 'Bounce', hp: 360, armor: 0.4, speed: 13.5, accel: 13, turn: 2.9, grip: 6, drive: 'wheel', seats: 4, r: 0.95, circ: [-0.95, 0.95], len: 3.8, wid: 1.9, guns: [{ seat: 1, w: 'vmg' }], hops: true, zoom: 1.25 },
+  // Heals, rearms and repairs whoever is near it, slowly. The gun slows people down.
+  softserve: { name: 'Soft Serve', hp: 640, armor: 0.2, speed: 10.5, accel: 9, turn: 2.2, grip: 8, drive: 'wheel', seats: 4, r: 1.1, circ: [-1.1, 0, 1.1], len: 4.4, wid: 2.2, guns: [{ seat: 0, w: 'scoop' }], aura: 8, zoom: 1.2, wait: 36, pay: 250 },
+  // Lasers for aircraft, and a mirror ball that shows its side whoever is hiding.
+  lights: { name: 'Light Show', hp: 480, armor: 0.2, speed: 9.6, accel: 8, turn: 2, grip: 8, drive: 'wheel', seats: 3, r: 1.1, circ: [-1.1, 0, 1.1], len: 4.4, wid: 2.2, guns: [{ seat: 0, w: 'laser' }], scan: 26, zoom: 1.5, wait: 36, pay: 250 },
+  // A steamroller. Nothing in front of it stays standing, walls included, and it hardly notices being shot in the face.
+  press:  { name: 'Vinyl Press', hp: 1400, armor: 0.06, speed: 5, accel: 5, turn: 1.35, grip: 12, drive: 'track', seats: 3, r: 1.45, circ: [-0.95, 0.95], len: 4.8, wid: 3, guns: [{ seat: 0, w: 'wax' }, { seat: 1, w: 'coax' }], crush: true, flat: true, face: [0.4, 1, 1.5], zoom: 1.25, wait: 45, pay: 400 },
+  // Fast on water. On land it waddles.
+  swan:   { name: 'Swan Song', hp: 600, armor: 0.22, speed: 14.5, land: 0.42, accel: 11, turn: 2.7, grip: 2.4, drive: 'hover', seats: 5, r: 1.1, circ: [-1.1, 0, 1.1], len: 4.4, wid: 2.2, guns: [{ seat: 0, w: 'quill' }, { seat: 0, w: 'honk', alt: true }, { seat: 1, w: 'vmg', own: true }], swims: true, zoom: 1.35, wait: 34, pay: 250 },
+  // A biplane. It never stops in the air, so everything it does is a pass.
+  skywriter: { name: 'Skywriter', hp: 300, armor: 0.4, speed: 21, accel: 12, turn: 1.95, grip: 1, drive: 'air', seats: 2, r: 1.1, circ: [0], len: 4.2, wid: 2, guns: [{ seat: 0, w: 'chain' }, { seat: 0, w: 'bomb', alt: true, drop: true }, { seat: 0, w: 'script', gad: true }, { seat: 1, w: 'coax', own: true }], air: true, glide: 0.55, zoom: 1.6, wait: 40, pay: 250 },
+  // Runs on rails, so everybody knows where it is going. Eight seats, two guns, and your side can come back in on it.
+  tram:   { name: 'Night Tram', hp: 1500, armor: 0.1, speed: 10.5, accel: 5, turn: 3, grip: 20, drive: 'rail', seats: 8, r: 1.25, circ: [-3.3, -1.1, 1.1, 3.3], len: 9.2, wid: 2.5, guns: [{ seat: 1, w: 'auto' }, { seat: 2, w: 'auto' }], spawn: true, zoom: 1.45, wait: 70, pay: 400 },
 };
 export const VEHICLE_IDS = Object.keys(VEHICLES);
 VEHICLE_IDS.forEach((id, i) => { VEHICLES[id].id = id; VEHICLES[id].n = i; });
@@ -175,6 +200,8 @@ export const UNITS = {
   coupe:  { name: 'Coupe', cost: 170, squad: ['vanguard', 'vanguard'], veh: 'buggy' },
   slab:   { name: 'Slab', cost: 420, squad: ['wrench', 'vanguard'], veh: 'slab' },
   bus:    { name: 'Supply bus', cost: 160, squad: ['wrench', 'vanguard'], veh: 'hauler', order: 'haul' },
+  roller: { name: 'Vinyl press', cost: 360, squad: ['wrench', 'heavy'], veh: 'press' },
+  show:   { name: 'Light show', cost: 240, squad: ['vanguard', 'longshot'], veh: 'lights' },
 };
 export const ORDERS = { capture: 'Take towers', guard: 'Guard this spot', assault: 'Attack the HQ', haul: 'Run supplies' };
 

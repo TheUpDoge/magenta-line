@@ -1,11 +1,11 @@
 // Draws the war. The scene is rendered small with an orthographic camera, then a post pass adds
 // outlines, dithering and bloom and scales it up in whole pixels, like a 90s sprite game in 3D.
 import * as T from '../../vendor/three.module.js';
-import { build, toyMaterial, soldier, vehicle, deploy, scenery, wallTint, THEMES, GUN_LOOK } from './models.js';
+import { build, toyMaterial, soldier, vehicle, deploy, scenery, landmark, wallTint, boxTint, THEMES, GUN_LOOK } from './models.js';
 import { G, S, PROPS } from '../shared/map.js';
 import { VEHICLES, DEPLOYS, WEAPONS } from '../shared/defs.js';
 import { F } from '../shared/protocol.js';
-import { clamp, lerp, hyp, RNG } from '../shared/util.js';
+import { clamp, lerp, hyp, angDiff, RNG } from '../shared/util.js';
 
 const PITCH = 0.98, SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
 const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V1 = new T.Vector3(), V2 = new T.Vector3(), C = new T.Color();
@@ -120,6 +120,13 @@ export class Stage {
     }
     cx.putImageData(im, 0, 0);
     cx.strokeStyle = th.name === 'snow' ? '#c9c2ea' : '#ffdf9a'; cx.lineWidth = 2; cx.setLineDash([14, 14]); for (const r of map.roads) { cx.beginPath(); r.pts.forEach(([x, y], i) => cx[i ? 'lineTo' : 'moveTo'](x * U, y * U)); cx.stroke(); } cx.setLineDash([]);
+    // Tram lines: ballast, sleepers and two bright rails. Then the start line, if there is a track.
+    for (const r of map.rails) {
+      const path = (off) => { cx.beginPath(); r.pts.forEach(([x, y], i) => { const [ax, ay] = r.pts[Math.max(0, i - 1)], [bx, by] = r.pts[Math.min(r.pts.length - 1, i + 1)], l = hyp(bx - ax, by - ay) || 1; cx[i ? 'lineTo' : 'moveTo']((x - ((by - ay) / l) * off) * U, (y + ((bx - ax) / l) * off) * U); }); cx.stroke(); };
+      cx.strokeStyle = th.rock2 + '99'; cx.lineWidth = 2.6 * U; path(0); cx.strokeStyle = '#4a3348'; cx.lineWidth = 0.28 * U; for (let s = 0.4; s < r.len; s += 0.8) { const q = map.railAt(r, s), c = Math.cos(q.ang + 1.5708) * 1.1, n = Math.sin(q.ang + 1.5708) * 1.1; cx.beginPath(); cx.moveTo((q.x - c) * U, (q.y - n) * U); cx.lineTo((q.x + c) * U, (q.y + n) * U); cx.stroke(); }
+      cx.strokeStyle = '#e6def8'; cx.lineWidth = 2; path(0.72); path(-0.72);
+    }
+    for (const g of map.decor) if (g.t === 'grid') { const n = 12, k = g.w / n; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { cx.fillStyle = (i + j) & 1 ? '#fff6ea' : '#1a1230'; cx.fillRect((g.x + (j - 1.5) * k) * U, (g.y - g.w / 2 + i * k) * U, k * U, k * U); } }
     cx.globalCompositeOperation = 'lighter'; for (const p of map.props) if (!p.gone && (p.t === 'lamp' || p.t === 'arcade')) { const R = p.t === 'lamp' ? 34 : 18, gr = cx.createRadialGradient(p.x * U, p.y * U, 0, p.x * U, p.y * U, R); gr.addColorStop(0, p.t === 'lamp' ? th.lamp + '88' : '#39e6f266'); gr.addColorStop(1, '#00000000'); cx.fillStyle = gr; cx.fillRect(p.x * U - R, p.y * U - R, R * 2, R * 2); } cx.globalCompositeOperation = 'source-over';
     map.bases.forEach((b, i) => { if (map.id.startsWith('op:') && i) return; cx.strokeStyle = '#' + this.team[i].getHexString() + 'aa'; cx.lineWidth = 4; cx.beginPath(); cx.arc(b.x * U, b.y * U, b.r * U, 0, 7); cx.stroke(); cx.lineWidth = 1.5; cx.beginPath(); cx.arc(b.x * U, b.y * U, (b.r - 0.8) * U, 0, 7); cx.stroke(); });
     const tx = (this.groundTex = new T.CanvasTexture(cv)); tx.colorSpace = T.SRGBColorSpace; tx.magFilter = T.NearestFilter; tx.minFilter = T.LinearFilter; tx.generateMipmaps = false; tx.flipY = false; this.groundCanvas = cv;
@@ -165,11 +172,12 @@ export class Stage {
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const k = y * map.w + x, m = map.mesa[k]; if (!m) continue; const inner = Math.min(map.mesa[k - 1] || 0, map.mesa[k + 1] || 0, map.mesa[k - map.w] || 0, map.mesa[k + map.w] || 0), hh = Math.min(3.4, m * 0.55 + (inner ? map.noise(x * 0.3, y * 0.3) * 1.5 : -0.5) + map.noise(x * 1.7, y * 1.7) * 0.5); C.copy(R2).lerp(R1, clamp(hh / 3, 0, 1)); if ((x * 7 + y * 3) % 5 === 0) C.multiplyScalar(1.12); if (th.name === 'snow' && hh > 1.6) C.set('#eef0ff'); this.rockAt.set(k, this.rock.add(x + 0.5, -0.05, y + 0.5, 0, 1, hh, 1, C)); }
     if (this.posts.length) { const pb = new Batch(scene, build(models.deckpost), this.mat, this.posts.length); for (const [x, y] of this.posts) pb.put(x, 0, y); pb.end(); }
     this.roofs = []; for (const b of map.buildings) this.addBuilding(b);
+    for (const q of map.decor) { const L = landmark[q.t]?.(q.r); if (!L) continue; const m = new T.Mesh(build(L.parts), this.mat), g = new T.Group(), up = Math.abs(Math.sin(q.ang)) > 0.5, w = up ? L.h : L.w, h = up ? L.w : L.h; m.castShadow = m.receiveShadow = true; g.add(m); g.position.set(q.x, 0, q.y); g.rotation.y = -q.ang; scene.add(g); this.roofs.push({ b: { solid: true, x: q.x - w / 2, y: L.over ? q.y + h / 2 : q.y - h / 2, w, h: L.over ? 0 : h }, g, lost: 0, down: false, k: 1, top: L.top + (L.over ? h : 0) }); }
     this.wheels = map.decor.filter((d) => d.t === 'wheel').map((d) => { const parts = [], R = 6.5, cs = ['#ff3d9a', '#39e6f2', '#ffb347', '#c6ff4a']; for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283; parts.push(['box', 1.75, 0.22, 0.22, Math.cos(a) * R, Math.sin(a) * R, 0, cs[i % 4], { rz: a + 1.57, g: 1.3 }]); } for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; parts.push(['box', R, 0.1, 0.1, Math.cos(a) * R / 2, Math.sin(a) * R / 2, 0, '#cfc8ee', { rz: a }], ['ball', 1.1, 1.1, 0.9, Math.cos(a) * R, Math.sin(a) * R, 0.1, cs[i % 4], { g: 0.4 }]); } const m = new T.Mesh(build(parts), this.mat); m.position.set(d.x, 7.6, d.y); m.castShadow = true; scene.add(m); const legs = new T.Mesh(build([['box', 0.3, 8, 0.3, -1.8, 3.8, -0.6, '#8d86a8', { rz: -0.24 }], ['box', 0.3, 8, 0.3, 1.8, 3.8, -0.6, '#8d86a8', { rz: 0.24 }]]), this.mat); legs.position.set(d.x, 0, d.y); scene.add(legs); return m; });
   }
   addProp(p) {
-    const b = this.sb[p.t]; if (!b || p.gone) return; const v = 0.9 + ((p.id * 37) % 20) / 90, big = ['palm', 'pine', 'cactus', 'rock', 'bush'].includes(p.t) ? v * 1.12 : 1; C.set(p.t === 'wall' || p.t === 'window' ? wallTint[p.v % wallTint.length] : '#ffffff');
-    this.slot[p.id] = [b, b.add(p.x, 0, p.y, p.rot, big, big, big, C)];
+    const b = this.sb[p.t]; if (!b || p.gone) return; const v = 0.9 + ((p.id * 37) % 20) / 90, big = ['palm', 'pine', 'cactus', 'rock', 'bush', 'shroom', 'reed'].includes(p.t) ? v * 1.12 : 1; C.set(p.t === 'wall' || p.t === 'window' ? wallTint[p.v % wallTint.length] : p.t === 'container' ? boxTint[p.v % 6] : '#ffffff');
+    this.slot[p.id] = [b, b.add(p.x, 0, p.y, p.rot, big, big, big, C)]; if (p.t === 'container' && p.v >= 12) { C.set(boxTint[(p.v + 2) % 6]); b.add(p.x, 2.12, p.y, p.rot, 1, 1, 1, C); } // stacked two high
   }
   propAdded(p) { this.addProp(p); }
   /** Refill the scenery with whatever is around the camera, when that has changed. */
@@ -193,7 +201,7 @@ export class Stage {
       if (b.w > 7) parts.push(['box', 1.5, 0.7, 1.2, b.w / 4, 3.05, -b.h / 5, '#a79fc4'], ['disc', 0.9, 0.1, 0.9, b.w / 4, 3.45, -b.h / 5, '#5d5480']);
     }
     const m = new T.Mesh(build(parts), this.mat); m.castShadow = m.receiveShadow = true; g.add(m);
-    if (b.sign) { const c = document.createElement('canvas'); c.width = b.sign.length * 13 + 14; c.height = 26; const x = c.getContext('2d'); x.fillStyle = '#1a1230'; x.fillRect(0, 0, c.width, 26); x.strokeStyle = neon; x.lineWidth = 2; x.strokeRect(2, 2, c.width - 4, 22); x.font = '900 18px Archivo, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff6ea'; x.fillText(b.sign, c.width / 2, 14); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.magFilter = T.NearestFilter; const sw = Math.min(b.w - 0.5, c.width / 15), s = new T.Mesh(new T.PlaneGeometry(sw, 1.7), new T.MeshBasicMaterial({ map: tx, color: '#ffffff' })); s.material.color.multiplyScalar(1.5); s.position.set(0, 3.4, b.h / 2 + 0.05); s.rotation.x = -0.45; g.add(s); }
+    if (b.sign) { const c = document.createElement('canvas'); c.width = b.sign.length * 13 + 14; c.height = 26; const x = c.getContext('2d'); x.fillStyle = '#1a1230'; x.fillRect(0, 0, c.width, 26); x.strokeStyle = neon; x.lineWidth = 2; x.strokeRect(2, 2, c.width - 4, 22); x.font = '900 18px Archivo, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff6ea'; x.fillText(b.sign, c.width / 2, 14); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.magFilter = T.NearestFilter; const sw = Math.min(b.w - 0.5, c.width / 15), s = new T.Mesh(new T.PlaneGeometry(sw, 1.7), new T.MeshBasicMaterial({ map: tx, color: '#ffffff' })); s.material.color.multiplyScalar(1.5); s.position.set(0, b.solid ? 2.7 : 3.4, b.h / 2 + (b.solid ? 0.55 : 0.05)); s.rotation.x = -0.45; g.add(s); }
     g.position.set(b.x + b.w / 2, 0, b.y + b.h / 2); this.scene.add(g); this.roofs.push({ b, g, lost: 0, down: false, k: 1, top });
   }
   buildDynamic() {
@@ -226,11 +234,16 @@ export class Stage {
   }
   drawVehicle(v, t) {
     if (v.type === 'scoot' && v.seats & 1) this.drawSoldier({ id: v.id, team: v.team, x: v.x - Math.cos(v.ang) * 0.2, y: v.y - Math.sin(v.ang) * 0.2, h: 0.42, ang: v.ang, f: 0, kit: 'vanguard', look: 'short', swim: true, lift: 0.62 });
-    const d = this.d, D = VEHICLES[v.type], P = vehicle[v.type], tc = v.team < 0 ? NEUTRAL : this.team[v.team], c = v.flash > 0 ? C.set('#ffffff').multiplyScalar(2) : tc, ca = Math.cos(v.ang), sa = Math.sin(v.ang); let y = (v.h || 0) + (D.drive === 'hover' ? 0.14 + Math.sin(t * 3 + v.id) * 0.05 : 0); const sp = hyp(v.vx, v.vy), pre = 'v_' + v.type + '_'; const lean = D.air || v.fly ? clamp((v.vx * ca + v.vy * sa) * -0.018, -0.3, 0.3) * v.alt : 0;
-    if (d[pre + 'hull']) d[pre + 'hull'].put(v.x, y, v.y, v.ang, 1, 1, 1, c, lean, 0);
+    const d = this.d, D = VEHICLES[v.type], P = vehicle[v.type], tc = v.team < 0 ? NEUTRAL : this.team[v.team], c = v.flash > 0 ? C.set('#ffffff').multiplyScalar(2) : tc, ca = Math.cos(v.ang), sa = Math.sin(v.ang); let y = (v.h || 0) + (D.drive === 'hover' ? 0.14 + Math.sin(t * 3 + v.id) * 0.05 : 0); const sp = hyp(v.vx, v.vy), pre = 'v_' + v.type + '_'; const lean = D.air || v.fly ? clamp((v.vx * ca + v.vy * sa) * -0.018, -0.3, 0.3) * v.alt : 0; let nose = lean, roll = 0;
+    if (D.hops) { const dz = v.alt - (v.pa ?? v.alt); v.pa = v.alt; v.nose = lerp(v.nose || 0, v.alt > 0.02 ? Math.sign(dz) * (1 - v.alt * 0.7) * 0.4 : 0, 0.25); nose = v.nose + (v.seats && sp < 1 && v.alt < 0.02 ? Math.max(0, Math.sin(t * 5.2)) * 0.09 : 0); if (nose > 0.01 && v.alt < 0.02) y += nose * 0.7; }
+    if (D.glide) { const w = clamp(angDiff(v.pr ?? v.ang, v.ang) * 14, -0.75, 0.75); v.pr = v.ang; v.roll = lerp(v.roll || 0, w * v.alt, 0.12); roll = v.roll; nose = v.alt > 0.02 && v.alt < 0.98 ? 0.16 : 0; }
+    if (d[pre + 'hull']) d[pre + 'hull'].put(v.x, y, v.y, v.ang, 1, 1, 1, c, nose, roll);
     if (v.type === 'blimp') { const sp = (v.rot = (v.rot || 0) + (v.crewed ? 0.6 : 0.03)); for (const s of [1, -1]) { d.v_blimp_rotor.put(v.x - ca * 1.45 - sa * 0.95 * s, y + 1.3, v.y - sa * 1.45 + ca * 0.95 * s, v.ang, 1, 1, 1, null, 0, sp * s); d[s > 0 ? 'v_blimp_turret' : 'v_blimp_gun2'].put(v.x + ca * 1.1 - sa * 0.65 * s, y + 1.05, v.y + sa * 1.1 + ca * 0.65 * s, s > 0 ? v.tur : v.tur2, 1, 1, 1, c); } }
     else if (P.turret) { const ox = P.tx || 0; d[pre + 'turret'].put(v.x + ca * ox, y + (v.type === 'strutter' && !(v.alt > 0.3) ? Math.abs(Math.sin(v.ph)) * 0.12 : 0) - (v.type === 'strutter' ? v.alt * 1.2 : 0), v.y + sa * ox, v.type === 'strutter' && v.alt > 0.3 ? v.ang : v.tur, 1, 1, 1, c, lean, 0); }
-    if (P.gun2 && v.type !== 'blimp') d[pre + 'gun2'].put(v.x + ca * (P.g2x || 0), y, v.y + sa * (P.g2x || 0), v.seats & 2 || v.seats & 1 ? v.tur2 : v.ang, 1, 1, 1, c);
+    if (P.gun2 && v.type !== 'blimp') for (const o of v.type === 'tram' ? [P.g2x, -P.g2x] : [P.g2x || 0]) d[pre + 'gun2'].put(v.x + ca * o, y, v.y + sa * o, v.seats & 6 || (v.seats & 1 && !D.guns.at(-1).own) ? v.tur2 : v.ang, 1, 1, 1, c);
+    if (v.type === 'lights') d.v_lights_rotor.put(v.x + ca * P.rx, y + P.ry, v.y + sa * P.rx, (v.rot = (v.rot || 0) + (v.crewed ? 0.06 : 0.004)), 1, 1, 1, null);
+    if (v.type === 'press') d.v_press_rotor.put(v.x + ca * P.rx, y + P.ry, v.y + sa * P.rx, v.ang, 1, 1, 1, null, (v.rot = (v.rot || 0) - ((v.vx * ca + v.vy * sa) / 0.96) * Math.min(0.05, this.dt || 0.016)));
+    if (D.glide) d.v_skywriter_rotor.put(v.x + ca * P.rx, y + P.ry, v.y + sa * P.rx, v.ang, 1, 1, 1, null, nose, (v.rot = (v.rot || 0) + (v.crewed ? 0.9 : 0.02)));
     if (v.type === 'dragonfly') for (const o of [0.6]) d[pre + 'rotor'].put(v.x + ca * o, y + 1.65, v.y + sa * o, (v.rot = (v.rot || 0) + (v.crewed || v.alt > 0.1 ? 0.75 : 0.02)), 1, 1, 1, null);
     if (v.type === 'skimmer') d[pre + 'rotor'].put(v.x - ca * 1.35, y + 1.35, v.y - sa * 1.35, v.ang, 1, 1, 1, null, 0, (v.rot = (v.rot || 0) + (v.crewed ? 0.8 : 0.02)));
     if (v.type === 'strutter') {
@@ -255,7 +268,7 @@ export class Stage {
   }
   /** v: the client view. Everything drawn this frame comes from it. */
   render(v, dt) {
-    this.size(); this.time += dt; const t = this.time, d = this.d; if (!this.scene) return;
+    this.size(); this.time += dt; this.dt = dt; const t = this.time, d = this.d; if (!this.scene) return;
     for (const b of Object.values(d)) b.begin(); this.rings.begin(); this.discs.begin();
     this.window(); v.draw(this, t, dt); this.fx?.draw(this, dt);
     for (const b of Object.values(d)) b.end(); this.rings.end(); this.discs.end();

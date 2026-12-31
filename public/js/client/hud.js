@@ -12,6 +12,11 @@ import { line, speak } from './chatter.js';
 
 const LET = 'ABCDEFGH', PAPER = '#fff3fb', INK = '#1b0f33';
 const KEYS = { build: 'B', call: 'V', unit: 'T' };
+/** What the driver's gadget button does in this vehicle, if anything. Everywhere else it changes seat. */
+const trick = (V, me) => { const D = me.se === 0 && VEHICLES[V.type]; return !D ? '' : V.type === 'strutter' ? (V.fly ? 'Walk' : 'Fly') : D.hops ? 'Hop' : D.guns.some((g) => g.gad) ? 'Smoke' : ''; };
+/** The guns this seat works right now, the main one first. A driver also gets the seats nobody sits in. */
+const myGuns = (V, me) => VEHICLES[V.type].guns.map((g, i) => ({ g, s: me.g?.[i] })).filter(({ g }) => g.seat === me.se || (me.se === 0 && !g.own && !(V.seats & (1 << g.seat))));
+const HINTS = { strutter: '\nSpace  fold wings or walk    Right mouse  winch', bounce: '\nSpace  hop', swan: '\nRight mouse  honk', skywriter: '\nRight mouse  paint bombs    Space  smoke', tram: '\nA and D  along the line', press: '\nDrive through walls', softserve: '\nPark by friends to patch them up', lights: '\nShows enemies nearby to your side' };
 
 export class Hud {
   constructor(app, root) {
@@ -39,7 +44,7 @@ export class Hud {
   buildTouch() {
     const A = this.app, hold = (id, bit) => { const b = el('button.tb', { id: 'tb-' + id, type: 'button' }); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); A.audio.wake(); A.input.hold(bit, true); b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { A.input.hold(bit, false); b.classList.remove('on'); }); return b; };
     const tap = (id, label, fn) => el('button.tb', { id: 'tb-' + id, type: 'button', onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); A.audio.wake(); fn(); } }, label);
-    this.tbAlt = hold('alt', B.ALT); this.tbGad = hold('gad', B.GADGET); this.tbGad.addEventListener('pointerdown', () => { const V = this.v.ride; if (V && V.type !== 'strutter') A.cmd({ t: 'seat' }); }); this.tbUse = hold('use', B.USE); this.tbSwap = tap('swap', 'Swap', () => A.input.press('KeyX', true)); this.tbSquad = tap('squad', 'Squad', () => this.squadOrder()); this.tbMenu = tap('menu', 'Kit bag', () => this.open(this.menuK ? null : 'bag')); this.tbPause = tap('pause', 'II', () => A.pause());
+    this.tbAlt = hold('alt', B.ALT); this.tbGad = hold('gad', B.GADGET); this.tbGad.addEventListener('pointerdown', () => { const V = this.v.ride; if (V && !trick(V, this.v.me)) A.cmd({ t: 'seat' }); }); this.tbUse = hold('use', B.USE); this.tbSwap = tap('swap', 'Swap', () => A.input.press('KeyX', true)); this.tbSquad = tap('squad', 'Squad', () => this.squadOrder()); this.tbMenu = tap('menu', 'Kit bag', () => this.open(this.menuK ? null : 'bag')); this.tbPause = tap('pause', 'II', () => A.pause());
     put(this.touch, this.tbUse, this.tbAlt, this.tbGad, this.tbSquad, this.tbSwap, this.tbMenu, this.tbPause);
   }
   touchLabels() { const me = this.v.me; text(this.tbAlt, WEAPONS[WEAPON_IDS[me?.aw]]?.name || 'Throw'); text(this.tbGad, GADGETS[me?.gd]?.name || 'Gadget'); }
@@ -109,11 +114,11 @@ export class Hud {
     if (this.lastSq && me.q.length < this.lastSq && alive) this.radioSay('down', 6); this.lastSq = me.q.length; if (alive) this.lookout(me);
     this.drawPrompt(me, alive, T); this.drawDeploy(me, alive); if (this.menuK || this.placing) { if (!alive && this.menuK !== 'unit') { this.menuK = this.placing = null; } this.drawMenu(); } if (this.scoreOn) this.drawScores(); show(this.scores, this.scoreOn); if (me.kit && this.kitWas !== me.kit + me.aw + me.gd) { this.kitWas = me.kit + me.aw + me.gd; this.touchLabels(); }
     const xp = v.meta?.rec?.xp; if (xp && !this.ops) { const l = levelOf(this.app.career.c.xp + xp); if (l.lv > this.lvWas) { this.lvWas = l.lv; this.shout(`Level ${l.lv}: ${l.title}`, v.team); this.app.audio.play('good', 0.7); } }
-    if (T) { const V = v.ride, un = this.useText; show(this.tbUse, !!un); if (un) text(this.tbUse, un); text(this.tbGad, V ? (V.type === 'strutter' ? (V.fly ? 'Walk' : 'Fly') : 'Seat') : GADGETS[me.gd]?.name || 'Gadget'); text(this.tbAlt, me.sp ? WEAPONS[WEAPON_IDS[me.sp[0]] || me.sp[0]]?.name || 'Party' : V ? (v.showArc ? 'Fire' : 'Alt fire') : WEAPONS[WEAPON_IDS[me.aw]]?.name || 'Throw'); show(this.tbSquad, me.q.length > 1); show(this.tbSwap, me.q.length > 1); text(this.tbSquad, me.o === 'follow' ? 'Hold here' : 'Follow me'); }
+    if (T) { const V = v.ride, un = this.useText; show(this.tbUse, !!un); if (un) text(this.tbUse, un); text(this.tbGad, V ? trick(V, me) || 'Seat' : GADGETS[me.gd]?.name || 'Gadget'); text(this.tbAlt, me.sp ? WEAPONS[WEAPON_IDS[me.sp[0]] || me.sp[0]]?.name || 'Party' : V ? (v.showArc ? 'Fire' : (V.fly ? '' : WEAPONS[myGuns(V, me).slice(1).find(({ g }) => !g.gad)?.g.w]?.name) || 'Alt fire') : WEAPONS[WEAPON_IDS[me.aw]]?.name || 'Throw'); show(this.tbAlt, !V || me.sp || v.showArc || V.type === 'strutter' || myGuns(V, me).filter(({ g }) => !g.gad).length > 1); show(this.tbSquad, me.q.length > 1); show(this.tbSwap, me.q.length > 1); text(this.tbSquad, me.o === 'follow' ? 'Hold here' : 'Follow me'); }
     if (v.map && this.bigOn) this.drawBig();
   }
   lookout(me) {
-    const v = this.v; let near = 0, tank = 0; for (const e of v.ents.values()) { if (e.team === v.team || e.team < 0) continue; const d = hyp(e.x - v.eye.x, e.y - v.eye.y); if (e.kind === 's' && d < 20) near++; else if (e.kind === 'v' && d < 30 && ['slab', 'strutter', 'dragonfly'].includes(e.type) && e.crewed) tank++; }
+    const v = this.v; let near = 0, tank = 0; for (const e of v.ents.values()) { if (e.team === v.team || e.team < 0) continue; const d = hyp(e.x - v.eye.x, e.y - v.eye.y); if (e.kind === 's' && d < 20) near++; else if (e.kind === 'v' && d < 30 && ['slab', 'strutter', 'dragonfly', 'press', 'tram', 'skywriter'].includes(e.type) && e.crewed) tank++; }
     if (tank) this.radioSay('armour', 40); else if (near > 1 && performance.now() / 1000 - (this.quiet || 0) > 9) this.radioSay('contact', 30); if (near) this.quiet = performance.now() / 1000; if (me.hp < me.mx * 0.32 && me.q.length > 1) this.radioSay('hurt', 45); if (me.v && !this.wasIn && me.q.length > 1) this.radioSay('ride', 60); this.wasIn = me.v || 0;
   }
   drawScore(st) {
@@ -124,14 +129,14 @@ export class Hud {
   drawGoals(g) { const k = JSON.stringify(g); if (k === this.keyGoal) return; this.keyGoal = k; put(this.goals, g.map(([t, p, d]) => el('li' + (d ? '.done' : ''), {}, el('i'), t, el('b', {}, d ? 'done' : p)))); }
   drawGun(me) {
     const v = this.v, V = v.ride; let name, ammo, alt = '', gad = '';
-    if (V) { const D = VEHICLES[V.type], gs = D.guns.map((g, i) => ({ g, i, s: me.g?.[i] })).filter(({ g }) => g.seat === me.se || (me.se === 0 && !(V.seats & (1 << g.seat)))); const [a, b] = gs; name = a ? WEAPONS[a.g.w].name : `${D.name}, ${me.se ? 'passenger' : 'driving'}`; ammo = a?.s ? (a.s[1] >= 0 ? `${a.s[1]}%` : a.s[0]) : ''; alt = b ? `${WEAPONS[b.g.w].name} ${b.s?.[1] >= 0 ? b.s[1] + '%' : b.s?.[0] ?? ''}` : ''; gad = `${D.name} ${Math.ceil(V.hp * 100)}%`; }
+    if (V) { const D = VEHICLES[V.type], [a, b, c] = myGuns(V, me); name = a ? WEAPONS[a.g.w].name : `${D.name}, ${me.se ? 'passenger' : 'driving'}`; ammo = a?.s ? (a.s[1] >= 0 ? `${a.s[1]}%` : a.s[0]) : ''; alt = b ? `${WEAPONS[b.g.w].name} ${b.s?.[1] >= 0 ? b.s[1] + '%' : b.s?.[0] ?? ''}` : ''; if (c) alt += `, smoke ${c.s?.[1] >= 0 ? c.s[1] + '%' : c.s?.[0] ?? ''}`; gad = `${D.name} ${Math.ceil(V.hp * 100)}%`; }
     else { const W = WEAPONS[WEAPON_IDS[me.w]] || WEAPONS.carbine, G0 = GADGETS[me.gd]; name = W.name; ammo = me.re >= 0 ? `${me.re}%` : me.am; const sp = me.sp && WEAPONS[typeof me.sp[0] === 'number' ? WEAPON_IDS[me.sp[0]] : me.sp[0]]; alt = sp ? `${sp.name} ×${me.sp[1]}` : `${WEAPONS[WEAPON_IDS[me.aw]].name} ×${me.al}`; gad = me.gc > 0 ? `${G0.name} ${Math.ceil(me.gc)}s` : G0.name; }
     text(this.gName, name); text(this.gAmmo, ammo); this.gAmmo.classList.toggle('low', !V && (me.re >= 0 || me.am < 6)); text(this.gAlt, alt); text(this.gGad, gad); this.gGad.classList.toggle('wait', !V && me.gc > 0); this.gHp.style.width = (me.hp / me.mx) * 100 + '%'; this.gHp.classList.toggle('low', me.hp < me.mx * 0.35); text(this.gHpN, me.hp); this.gEn.style.width = clamp(me.en, 0, 100) + '%';
   }
   drawPrompt(me, alive, T) {
     const v = this.v; let s = '', use = ''; const E = T ? '' : this.app.input.mode === 'pad' ? 'A  ' : 'E  '; if (alive && !v.over) {
       if (me.u) { use = v.team ? 'Pull tape' : 'Plant tape'; s = v.team ? `Hold ${T ? 'the button' : E.trim()} to pull the demo tape` : `Hold ${T ? 'the button' : E.trim()} to plant the demo tape`; }
-      else if (me.v) { use = 'Get out'; const V = v.ride, age = performance.now() / 1000 - (this.rideT ||= performance.now() / 1000); if (V && age < 9 && !T) s = `E  get out    C  change seat${V.type === 'strutter' ? '    Space  fold wings or walk    Right mouse  winch' : ''}`; }
+      else if (me.v) { use = 'Get out'; const V = v.ride, age = performance.now() / 1000 - (this.rideT ||= performance.now() / 1000); if (V && age < 9 && !T) s = `E  get out    C  change seat${(me.se === 0 && HINTS[V.type]) || ''}`; }
       else { this.rideT = 0; let best = null, bd = 3.4; for (const e of v.ents.values()) if (e.kind === 'v' && !e.carried && e.alt < 0.6 && (e.team < 0 || e.team === v.team || !e.seats)) { const d = hyp(e.x - v.eye.x, e.y - v.eye.y) - VEHICLES[e.type].len * 0.35; if (d < bd && e.seats !== (1 << VEHICLES[e.type].seats) - 1) { bd = d; best = e; } } if (best && !me.c) { use = 'Get in'; s = `${E}get in the ${VEHICLES[best.type].name}`; } else if (me.c) s = 'You have their tape. Take it home.'; }
       if (!s) s = this.tip(me, T);
     } this.useText = use; text(this.prompt, s);

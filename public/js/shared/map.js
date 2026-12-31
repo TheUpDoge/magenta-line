@@ -11,6 +11,7 @@ export const PROPS = {
   barrel: { hp: 25, solid: 1 }, palm: { hp: 60, solid: 3 }, pine: { hp: 60, solid: 3 }, cactus: { hp: 40, solid: 3 },
   rock: { hp: 0, solid: 2 }, wreck: { hp: 260, solid: 1, w: 4, h: 2 }, fence: { hp: 35, solid: 1 }, lamp: { hp: 50, solid: 3 },
   bush: { hp: 0, solid: 0 }, arcade: { hp: 80, solid: 1 }, shelf: { hp: 90, solid: 1 }, umbrella: { hp: 30, solid: 3 },
+  container: { hp: 0, solid: 2, w: 5, h: 2 }, shroom: { hp: 60, solid: 3 }, reed: { hp: 0, solid: 0 }, tire: { hp: 90, solid: 1 }, cone: { hp: 0, solid: 0 },
 };
 export const PROP_IDS = Object.keys(PROPS);
 
@@ -26,7 +27,7 @@ export class GameMap {
     this.keep = new Uint8Array(w * h);
     this.crater = new Uint8Array(w * h);
     this.props = []; this.buildings = []; this.pads = []; this.towers = []; this.bases = []; this.tapes = [];
-    this.sectors = []; this.decor = []; this.roads = [];
+    this.sectors = []; this.decor = []; this.roads = []; this.rails = [];
     for (let i = 0; i < w; i++) for (const y of [0, h - 1]) this.solid[y * w + i] = S.FULL;
     for (let i = 0; i < h; i++) for (const x of [0, w - 1]) this.solid[i * w + x] = S.FULL;
   }
@@ -76,6 +77,32 @@ export class GameMap {
         } else if (d <= width / 2 + 1.2) this.keep[k] ||= 2;
       }
     }
+  }
+  /** A tram line through these points, smoothed. Level crossings keep their road, water gets a bridge. */
+  rail(pts) {
+    const fine = [], at = (i) => pts[clamp(i, 0, pts.length - 1)];
+    for (let i = 0; i < pts.length - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], n = Math.ceil(hyp(c[0] - b[0], c[1] - b[1]) / 1.5); for (let k = 0; k < n; k++) { const t = k / n, f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); fine.push([f(0), f(1)]); } }
+    fine.push(at(pts.length - 1));
+    for (const run of this.sym ? [fine, fine.map(([x, y]) => [this.w - x, this.h - y])] : [fine]) {
+      const cum = [0]; for (let i = 1; i < run.length; i++) cum.push(cum[i - 1] + hyp(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1])); this.rails.push({ pts: run, cum, len: cum.at(-1) });
+      for (const [px, py] of run) for (let j = Math.floor(py - 3.2); j <= py + 3.2; j++) for (let i = Math.floor(px - 3.2); i <= px + 3.2; i++) {
+        if (!this.inside(i, j)) continue; const k = j * this.w + i, l = hyp(i + 0.5 - px, j + 0.5 - py); if (l > 3.2) continue; if (l > 2.4) { this.keep[k] ||= 2; continue; }
+        const g = this.ground[k]; this.clearCell(k); this.mesa[k] = 0; this.solid[k] = S.FREE; this.keep[k] = 1; if (g === G.DEEP || g === G.SHALLOW) this.ground[k] = G.BRIDGE; else if (g !== G.ROAD && g !== G.CONCRETE && g !== G.BRIDGE && g !== G.BOARDS && g !== G.FLOOR) this.ground[k] = G.DIRT;
+      }
+    }
+  }
+  /** Where along which line is this point? */
+  railNear(x, y) {
+    let best = null, bd = 1e9; for (const r of this.rails) for (let i = 1; i < r.pts.length; i++) {
+      const [ax, ay] = r.pts[i - 1], [bx, by] = r.pts[i]; if (Math.abs(ax - x) + Math.abs(ay - y) > bd + 9) continue;
+      const L = r.cum[i] - r.cum[i - 1] || 1e-6, t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (L * L), 0, 1), d = hyp(ax + (bx - ax) * t - x, ay + (by - ay) * t - y);
+      if (d < bd) { bd = d; best = { r, s: r.cum[i - 1] + L * t, d, ang: Math.atan2(by - ay, bx - ax) }; }
+    }
+    return best;
+  }
+  railAt(r, s) {
+    let lo = 1, hi = r.cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (r.cum[m] < s) lo = m + 1; else hi = m; }
+    const [ax, ay] = r.pts[lo - 1], [bx, by] = r.pts[lo], L = r.cum[lo] - r.cum[lo - 1] || 1e-6, t = clamp((s - r.cum[lo - 1]) / L, 0, 1); return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, ang: Math.atan2(by - ay, bx - ax) };
   }
   reserve(x, y, r) {
     this.twice(x, y, (cx, cy) => {
@@ -157,6 +184,18 @@ export class GameMap {
       if (inside) for (const [t, dx, dy] of inside) this.put(t, flip ? bx + w - 1 - dx : bx + dx, flip ? by + h - 1 - dy : by + dy, { force: true, v: style });
     });
   }
+  /* Big solid things that are not buildings. The renderer draws them from the decor list. */
+  bulk(x, y, R, on, decor) {
+    this.twice(x, y, (cx, cy, flip) => {
+      for (let j = Math.floor(cy - R); j <= cy + R; j++) for (let i = Math.floor(cx - R); i <= cx + R; i++) { if (!this.inside(i, j) || !on(i + 0.5 - cx, j + 0.5 - cy)) continue; const k = j * this.w + i; this.clearCell(k); this.mesa[k] = 0; this.solid[k] = S.FULL; this.keep[k] = 1; }
+      this.decor.push({ ...decor, x: cx, y: cy, ang: (decor.ang || 0) + (flip ? Math.PI : 0) });
+    });
+  }
+  silo(x, y, r = 3) { this.bulk(x, y, r + 1, (i, j) => hyp(i, j) < r, { t: 'silo', r }); }
+  /** An airliner: you can walk under the wings, not through the body. */
+  jet(x, y, ang = 0) { const c = Math.abs(Math.cos(ang)) > 0.5; this.bulk(x, y, 13, (i, j) => { const a = Math.abs(c ? i : j), b = Math.abs(c ? j : i); return a < 11 && b < 1.6; }, { t: 'jet', ang }); }
+  /** A dockside crane: four feet and a lot of air. */
+  crane(x, y, ang = 0) { const c = Math.abs(Math.cos(ang)) > 0.5; this.bulk(x, y, 8, (i, j) => { const a = Math.abs(c ? i : j), b = Math.abs(c ? j : i); return a > 5 && a < 6 && b > 3 && b < 4; }, { t: 'crane', ang }); }
   pad(type, x, y, team = -1, ang = 0) { this.twice(x, y, (cx, cy, flip) => { this.pads.push({ type, x: cx, y: cy, team: team < 0 ? -1 : flip ? 1 - team : team, ang: ang + (flip ? Math.PI : 0) }); }); }
   tower(name, x, y, r = 7) { this.towers.push({ name, x, y, r }); }
   baseA(x, y, r = 9) { this.reserve(x, y, r); this.bases = [{ x, y, r }, { x: this.w - x, y: this.h - y, r }]; }
@@ -166,7 +205,7 @@ export class GameMap {
   at(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? S.FULL : this.solid[(y | 0) * this.w + (x | 0)]; }
   groundAt(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? G.ROCK : this.ground[(y | 0) * this.w + (x | 0)]; }
 
-  /** Push a circle out of blocked cells. mode: 0 feet, 1 wheels, 2 tracks (crushes low props), 3 hover, 4 jet or air (map edge only). */
+  /** Push a circle out of blocked cells. mode: 0 feet, 1 wheels, 2 tracks (crushes low props), 3 hover, 4 jet or air (map edge only), 5 mid-hop (big buildings and cliffs only). */
   collide(o, r, mode) {
     let hit = 0;
     const W = this.w, H = this.h;
@@ -179,7 +218,7 @@ export class GameMap {
         const k = j * W + i, s = this.solid[k], g = this.ground[k];
         let blocked = s !== 0;
         if (mode === 2 && (s === S.LOW || s === S.TREE)) blocked = false;
-        if ((mode === 1 || mode === 2) && g === G.DEEP) blocked = true;
+        if ((mode === 1 || mode === 2) && g === G.DEEP) blocked = true; if (mode === 5) blocked = s === S.FULL && this.prop[k] < 0;
         if (!blocked) continue;
         const nx = clamp(o.x, i, i + 1), ny = clamp(o.y, j, j + 1), dx = o.x - nx, dy = o.y - ny, d2 = dx * dx + dy * dy;
         if (d2 >= r * r) continue;

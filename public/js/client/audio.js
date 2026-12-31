@@ -3,7 +3,7 @@
 import { RNG, hyp, clamp } from '../shared/util.js';
 
 const SCALE = [0, 2, 3, 5, 7, 8, 10], hz = (n) => 440 * 2 ** ((n - 69) / 12);
-const MOODS = { menu: [45, 92, 11], keys: [45, 104, 21], mall: [41, 98, 37], canyon: [43, 108, 52], ridge: [40, 94, 63], boardwalk: [48, 112, 74], mile: [45, 116, 97], basin: [42, 104, 128], op: [44, 102, 85] };
+export const MOODS = { menu: [45, 92, 11], keys: [45, 104, 21], mall: [41, 98, 37], canyon: [43, 108, 52], ridge: [40, 94, 63], boardwalk: [48, 112, 74], mile: [45, 116, 97], basin: [42, 104, 128], canal: [43, 122, 141], terminal: [46, 98, 163], aurora: [40, 110, 177], speedway: [47, 128, 188], docks: [41, 106, 201], marsh: [38, 90, 219], op: [44, 102, 85] };
 
 export class Audio {
   constructor(settings) { this.set = settings; this.ear = { x: 0, y: 0 }; this.recent = new Map(); this.heat = 0; this.voices = 0; }
@@ -59,7 +59,7 @@ export class Audio {
 }
 
 const gun = (f, len, body, bite = 1) => (a, g, t) => { a.n(g, t, len, 0.5 * bite, 'bandpass', f, f * 0.35, 0.7); a.o(g, t, len * 0.8, 0.4, 'square', body, body * 0.35); a.n(g, t, 0.018, 0.35, 'highpass', 5000, 4000); return len; };
-const SOUNDS = {
+export const SOUNDS = {
   hush: gun(900, 0.06, 420, 0.4), rifle: gun(2100, 0.11, 190), smg: gun(2700, 0.075, 240, 0.8), dmr: gun(1500, 0.24, 130, 1.4), lmg: gun(1500, 0.12, 150, 1.1), auto: gun(900, 0.17, 100, 1.4),
   shotgun: (a, g, t) => { a.n(g, t, 0.26, 0.9, 'lowpass', 3200, 260); a.o(g, t, 0.16, 0.5, 'triangle', 170, 50); return 0.3; },
   cannon: (a, g, t) => { a.n(g, t, 0.5, 1, 'lowpass', 2200, 90); a.o(g, t, 0.45, 0.9, 'sine', 150, 32); return 0.55; },
@@ -96,5 +96,13 @@ const SOUNDS = {
   good: (a, g, t) => { [69, 74, 78].forEach((n, i) => a.o(g, t + i * 0.09, 0.26, 0.15, 'square', hz(n), hz(n))); return 0.5; },
   bad: (a, g, t) => { [65, 61, 56].forEach((n, i) => a.o(g, t + i * 0.12, 0.26, 0.17, 'square', hz(n), hz(n) * 0.98)); return 0.6; },
   tune: (a, g, t) => { a.n(g, t, 0.45, 0.3, 'bandpass', 900, 5200, 6); a.o(g, t + 0.3, 0.2, 0.1, 'sine', 700, 1400); return 0.6; },
+  scoop: (a, g, t) => { a.o(g, t, 0.14, 0.5, 'sine', 210, 620); a.n(g, t, 0.07, 0.3, 'lowpass', 1500, 400); return 0.18; },
+  splat: (a, g, t) => { a.n(g, t, 0.2, 0.6, 'lowpass', 1400, 200); a.o(g, t, 0.12, 0.3, 'sine', 420, 110); return 0.24; },
+  laser: (a, g, t) => { a.o(g, t, 0.09, 0.2, 'sawtooth', 2100, 420); a.o(g, t, 0.05, 0.14, 'square', 3200, 900); return 0.1; },
+  honk: (a, g, t) => { for (const [s, d] of [[0, 0.16], [0.2, 0.34]]) { a.o(g, t + s, d, 0.36, 'sawtooth', 310, 268, 0.02); a.o(g, t + s, d, 0.28, 'square', 392, 330, 0.02); a.n(g, t + s, d, 0.24, 'bandpass', 1100, 800, 4); } return 0.6; },
+  hop: (a, g, t) => { a.n(g, t, 0.22, 0.6, 'bandpass', 2600, 700, 1.4); a.o(g, t, 0.24, 0.4, 'triangle', 130, 480); return 0.3; },
+  stomp: (a, g, t) => { a.o(g, t, 0.3, 1, 'sine', 130, 34); a.n(g, t, 0.24, 0.8, 'lowpass', 900, 90); a.o(g, t, 0.1, 0.16, 'square', 900, 620); return 0.36; },
+  // The van's own tune, made up for this game.
+  jingle: (a, g, t) => { [[79, 0], [83, 1], [86, 2], [84, 3], [81, 4], [88, 6], [86, 7], [83, 8], [79, 9], [81, 10], [79, 12]].forEach(([n, i]) => { a.o(g, t + i * 0.17, 0.42, 0.15, 'sine', hz(n), hz(n)); a.o(g, t + i * 0.17, 0.16, 0.05, 'triangle', hz(n + 12), hz(n + 12)); }); return 2.6; },
   dry: (a, g, t) => { a.n(g, t, 0.03, 0.3, 'highpass', 3000, 2500); return 0.05; },
 };
