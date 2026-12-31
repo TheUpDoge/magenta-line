@@ -1000,9 +1000,13 @@ export class UI {
       });
       put(
         box,
+        S.server ? el('p', {}, `Nothing answered at ${S.server}.`) : null,
         el('p', {}, 'There is no server behind this copy of the game. Run one with '),
         el('code', {}, 'npm install && npm start'),
         el('p', {}, 'and open the address it prints, or connect to one that is already running:'),
+        location.protocol === 'https:'
+          ? el('p.small', {}, 'This page is secure, so the server’s address has to start with https:// too.')
+          : null,
         el('label', { for: 'addr' }, 'Server address'),
         el(
           'div.row',

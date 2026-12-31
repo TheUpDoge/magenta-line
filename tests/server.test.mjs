@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { once } from 'node:events';
+import { gunzipSync } from 'node:zlib';
 import WebSocket from 'ws';
 process.env.PORT = '0';
 process.env.QUIET = '1';
@@ -53,6 +55,37 @@ test('serves the game and nothing outside it', async () => {
   );
   for (const p of ['/../server.mjs', '/..%2fserver.mjs', '/%2e%2e/package.json', '/js/', '/nope'])
     assert.equal((await fetch(base + p)).status, 404, p);
+  assert.equal((await fetch(base + '/', { method: 'POST' })).status, 404);
+});
+
+test('files are compressed and only sent again when they change', async () => {
+  const ask = (path, headers) =>
+    new Promise((done, fail) =>
+      http
+        .get(base + path, { headers }, (r) => {
+          const parts = [];
+          r.on('data', (d) => parts.push(d)).on('end', () =>
+            done({ status: r.statusCode, h: r.headers, body: Buffer.concat(parts) }),
+          );
+        })
+        .on('error', fail),
+    );
+  const path = '/js/shared/world.js',
+    plain = await ask(path, {}),
+    zip = await ask(path, { 'accept-encoding': 'gzip, br' });
+  assert.equal(plain.h['content-encoding'], undefined);
+  assert.equal(zip.h['content-encoding'], 'gzip');
+  assert.ok(gunzipSync(zip.body).equals(plain.body) && zip.body.length < plain.body.length / 2);
+  const again = await ask(path, { 'if-none-match': zip.h.etag });
+  assert.equal(again.status, 304);
+  assert.equal(again.body.length, 0);
+  assert.equal((await ask('/fonts/VT323.woff2', { 'accept-encoding': 'gzip' })).h['content-encoding'], undefined);
+});
+
+test('a copy of the game on another site can read the room list', async () => {
+  const r = await fetch(base + '/rooms', { headers: { origin: 'https://elsewhere.example' } });
+  assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  assert.ok(Array.isArray(await r.json()));
 });
 
 test('two people play in one room', async () => {

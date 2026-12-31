@@ -1814,6 +1814,20 @@ table.plain td:last-child {
   .platoon {
     grid-column: 1 / -1;
   }
+  /* The subtitles would run under the ammo panel. */
+  #hud:not(.touching) .bc {
+    bottom: calc(150px + var(--sb));
+  }
+  #h-deploy .kits {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  #h-deploy .kit img {
+    width: 52px;
+    height: 57px;
+  }
+  .where {
+    width: 340px;
+  }
 }
 @media (max-width: 760px) {
   #ui {
@@ -2123,6 +2137,16 @@ table.plain td:last-child {
     max-height: 76vh;
     overflow: auto;
     font-size: 18px;
+  }
+  /* Announcements keep clear of the squad list on the left. */
+  .touching #h-banner {
+    left: 116px;
+    right: 10px;
+    transform: none;
+    margin: 0 auto;
+    max-width: calc(100vw - 126px);
+    font-size: 22px;
+    padding: 3px 12px 5px;
   }
 }
 /* Phones on their side: menus fill the height, sticks sit lower. */

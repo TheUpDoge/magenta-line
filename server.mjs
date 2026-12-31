@@ -6,6 +6,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { Host, cleanOpts, cleanName, seatsFor } from './public/js/shared/host.js';
 import { mapsFor, MISSIONS } from './public/js/shared/maps.js';
@@ -103,23 +105,46 @@ class Room {
 }
 const listing = () => [...rooms.values()].filter((r) => r.pub && r.members.size).map((r) => r.info());
 
+/** Every file read once, with a compressed copy for text, until it changes on disk. */
+const kept = new Map(),
+  squeeze = promisify(gzip);
+async function asset(file) {
+  const s = await stat(file);
+  if (!s.isFile()) throw 0;
+  const tag = `W/"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`;
+  if (kept.get(file)?.tag === tag) return kept.get(file);
+  const body = await readFile(file),
+    type = TYPES[extname(file)] || 'application/octet-stream',
+    a = { tag, type, body, small: /^text|json|svg/.test(type) ? await squeeze(body) : null };
+  kept.set(file, a);
+  return a;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw 0;
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/rooms') {
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      // Anyone may read the list, so a copy of the game hosted elsewhere can find this server's rooms.
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+        'access-control-allow-origin': '*',
+      });
       return res.end(JSON.stringify(listing()));
     }
     const file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
     if (!file.startsWith(ROOT + sep)) throw 0;
-    if (!(await stat(file)).isFile()) throw 0;
-    const body = await readFile(file);
-    res.writeHead(200, {
-      'content-type': TYPES[extname(file)] || 'application/octet-stream',
-      'cache-control': 'no-cache',
-      'x-content-type-options': 'nosniff',
-    });
-    res.end(body);
+    const a = await asset(file),
+      zip = a.small && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const head = { etag: a.tag, 'cache-control': 'no-cache', vary: 'accept-encoding' };
+    if (req.headers['if-none-match'] === a.tag) {
+      res.writeHead(304, head);
+      return res.end();
+    }
+    if (zip) head['content-encoding'] = 'gzip';
+    res.writeHead(200, { ...head, 'content-type': a.type, 'x-content-type-options': 'nosniff' });
+    res.end(zip ? a.small : a.body);
   } catch {
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end('Not found');
@@ -219,6 +244,11 @@ const clock = setInterval(() => {
 }, 8);
 
 const PORT = process.env.PORT ?? 8989;
+wss.on('error', (e) => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  console.error(`Port ${PORT} is taken. Pick another, for example: PORT=${+PORT + 1} npm start`);
+  process.exit(1);
+});
 server.listen(PORT, () => {
   const port = server.address().port;
   console.log(`Magenta Line is on the air: http://localhost:${port}`);

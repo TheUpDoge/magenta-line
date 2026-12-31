@@ -1,7 +1,9 @@
 // Plays the real page in Chromium: solo, over the server with two people, and in a shared page room (mocked).
 //   npm run test:browser              needs Playwright available to Node
-//   node tests/browser.mjs solo       or: phone, career, ends, server, shared
+//   node tests/browser.mjs solo       or: phone, career, ends, elsewhere, server, shared
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -153,14 +155,14 @@ const PILOT = () => {
       : { mx: Math.sin(w), my: 0, ax: e.x + 5, ay: e.y, b: 0 };
   };
 };
-const tab = async (ctx, name) => {
+const tab = async (ctx, name, at = url) => {
   const p = await ctx.newPage();
   p.setDefaultTimeout(15000);
   p.on('pageerror', (e) => faults.push(`${name}: ${e.message} ${e.stack?.split('\n')[1] || ''}`));
   p.on('console', (m) => {
     if (m.type() === 'error' && !/404/.test(m.text())) faults.push(`${name}: ${m.text().slice(0, 300)}`);
   });
-  await p.goto(url);
+  await p.goto(at);
   return p;
 };
 /** Software rendering is slow, so the network scenarios draw one frame in eight. */
@@ -344,9 +346,69 @@ async function together(kind) {
   await a.evaluate(() => game.quit());
   if (kind === 'shared') await b.getByText('The host left').waitFor({ timeout: 14000 });
 }
+/** A plain copy of the files in a folder on another site, the way GitHub Pages serves them: solo works, and so do a server's rooms. */
+async function elsewhere() {
+  const site = http.createServer(async (req, res) => {
+    const file = req.url.replace(/[?#].*/, '').replace(/^\/magenta-line\//, '') || 'index.html';
+    try {
+      if (!req.url.startsWith('/magenta-line/')) throw 0;
+      const body = await readFile(new URL('../public/' + file, import.meta.url)),
+        type = { html: 'text/html', js: 'text/javascript', css: 'text/css' }[file.split('.').pop()];
+      res.writeHead(200, { 'content-type': type || 'application/octet-stream' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await once(site.listen(0), 'listening');
+  try {
+    const p = await tab(await ctx(), 'elsewhere', `http://localhost:${site.address().port}/magenta-line/`);
+    await calm(p);
+    await p.evaluate(() => game.playBattle({ mode: 'skirmish', map: 'mall', bots: 2, squad: 2, skill: 1, team: 0 }));
+    await playing(p);
+    assert.ok(await p.evaluate(() => game.session.run.worker), 'the match runs in a worker');
+    await p.evaluate(() => game.quit());
+    await p.evaluate(() => game.ui.open('online'));
+    await p.fill('#addr', url);
+    await p.getByRole('button', { name: 'Connect' }).click();
+    await p.getByRole('button', { name: 'Make a room' }).click();
+    await p.getByRole('button', { name: 'Open the room' }).click();
+    await playing(p);
+    assert.ok(rooms.has((await state(p)).code), 'the room is on the server');
+    const link = await p.evaluate(() => {
+      navigator.clipboard.writeText = async (t) => void (window.copied = t);
+      game.pause();
+      document.querySelector('#card .btn.quiet').click();
+      return window.copied;
+    });
+    assert.ok(link.startsWith(url) && /#room=[a-z]{4}$/i.test(link), `the room link goes to the server: ${link}`);
+  } finally {
+    site.close();
+  }
+}
+/** What reaches the screen in the strip above a phone menu. A scrolling panel once made the browser drop the battle there. */
+async function strip(p) {
+  const { data } = await (
+    await p.context().newCDPSession(p)
+  ).send('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: false,
+  });
+  return p.evaluate(async (d) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + d;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = 60;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    return new Set(new Uint32Array(g.getImageData(0, 0, c.width, c.height).data.buffer)).size;
+  }, data);
+}
 async function phone() {
   const p = await tab(await ctx({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }), 'phone');
-  await p.waitForTimeout(500);
+  await p.waitForTimeout(1500);
+  assert.ok((await strip(p)) > 20, 'the battle shows above the menu');
   const wide = () =>
     p.evaluate(() => document.querySelector('#card').scrollWidth - document.querySelector('#card').clientWidth);
   for (const page of [/^A1/, /^B1/, /^B2/, /^C1/, /^C2/, /How to play/, /Settings/]) {
@@ -529,7 +591,15 @@ async function career() {
   assert.equal(ease.off, 0);
 }
 
-const ALL = { solo, phone, career, ends, server: () => together('server'), shared: () => together('shared') },
+const ALL = {
+    solo,
+    phone,
+    career,
+    ends,
+    elsewhere,
+    server: () => together('server'),
+    shared: () => together('shared'),
+  },
   want = process.argv.slice(2).filter((n) => ALL[n]);
 let bad = 0;
 for (const n of want.length ? want : Object.keys(ALL)) {
