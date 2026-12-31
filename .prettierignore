@@ -1,0 +1,4 @@
+public/vendor/
+public/fonts/
+package-lock.json
+*.md
