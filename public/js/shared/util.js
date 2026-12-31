@@ -19,17 +19,27 @@ export function turnTo(a, b, max) {
 }
 
 export class RNG {
-  constructor(seed) { this.s = (seed >>> 0) || 1; }
+  constructor(seed) {
+    this.s = seed >>> 0 || 1;
+  }
   next() {
     let t = (this.s += 0x6d2b79f5);
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
-  range(a, b) { return a + (b - a) * this.next(); }
-  int(a, b) { return Math.floor(this.range(a, b + 1)); }
-  pick(list) { return list[Math.floor(this.next() * list.length)]; }
-  chance(p) { return this.next() < p; }
+  range(a, b) {
+    return a + (b - a) * this.next();
+  }
+  int(a, b) {
+    return Math.floor(this.range(a, b + 1));
+  }
+  pick(list) {
+    return list[Math.floor(this.next() * list.length)];
+  }
+  chance(p) {
+    return this.next() < p;
+  }
 }
 
 /** Smooth value noise on an integer lattice, 0..1. */
@@ -41,7 +51,10 @@ export function makeNoise(seed) {
   };
   const s = (t) => t * t * (3 - 2 * t);
   return (x, y) => {
-    const xi = Math.floor(x), yi = Math.floor(y), u = s(x - xi), v = s(y - yi);
+    const xi = Math.floor(x),
+      yi = Math.floor(y),
+      u = s(x - xi),
+      v = s(y - yi);
     return lerp(lerp(h(xi, yi), h(xi + 1, yi), u), lerp(h(xi, yi + 1), h(xi + 1, yi + 1), u), v);
   };
 }
