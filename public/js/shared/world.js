@@ -553,6 +553,6 @@ export class World {
     if (this.mode.id !== 'ops' && !this.over) { this.partyT -= dt; if (this.partyT <= 0) { this.partyT = 38; const f = this.map.freeSpot(this.rng.range(14, this.map.w - 14), this.rng.range(14, this.map.h - 14)); if (this.map.groundAt(f.x, f.y) !== G.DEEP) { this.addDeploy('party', f.x, f.y, -1); this.ev('call', 'party', r2(f.x), r2(f.y), -1, -1); } } }
     if (!this.over) this.mode.tick(dt);
   }
-  end(winner, reason) { if (!this.over) { this.over = { winner, reason, t: this.time }; } }
+  end(winner, reason) { if (!this.over) { this.over = { winner, reason, at: this.time }; } }
 }
 const PROPS_SOFT = new Set(['sandbag', 'crate', 'barrel', 'palm', 'pine', 'cactus', 'wreck', 'fence', 'lamp', 'arcade', 'shelf', 'umbrella', 'window']);

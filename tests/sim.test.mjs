@@ -62,6 +62,18 @@ test('hostile input is ignored', () => {
   assert.equal(cleanName(''), 'Trooper'); assert.equal(cleanOpts({ mode: 'constructor', map: '../x', bots: 1e9, squad: -4 }).mode, 'signal'); assert.equal(cleanOpts({ bots: 1e9 }).bots, 8);
 });
 
+test('everyone is told when a match ends, in every mode', () => {
+  for (const mode of ['signal', 'longwave', 'breach', 'tape', 'skirmish', 'ops']) for (const winner of [0, 1]) {
+    const h = new Host({ mode, map: 'keys', mission: 0, bots: 2, squad: 2, seed: 4 }), me = joinTo(h, {}); run(h, 1); h.world.end(winner, 'Because'); run(h, 0.2);
+    const over = me.got.msgs.filter((m) => m.t === 'over'); assert.equal(over.length, 1, `${mode} says it is over, once`); assert.equal(over[0].winner, winner); assert.equal(over[0].reason, 'Because'); assert.ok(over[0].pl.length && over[0].squads[me.id]); assert.ok(me.got.msgs.every((m) => typeof m.t === 'string'), 'every message has a name');
+  }
+});
+
+test('clearing the beach ends the first mission', () => {
+  const h = new Host({ mode: 'ops', mission: 0, seed: 9 }), me = joinTo(h, {}); run(h, 2); for (const s of h.world.soldiers.filter((s) => s.team === 1)) h.world.hurt(s, 9999, { pid: me.id, team: 0, w: 'smg' }); run(h, 2);
+  assert.equal(me.got.msgs.find((m) => m.t === 'over')?.winner, 0);
+});
+
 test('someone joining late gets the ground as it is now', () => {
   for (const [seed, map, mode] of [[2, 'canyon', 'longwave'], [3, 'mall', 'signal'], [5, 'canyon', 'signal'], [10, 'keys', 'breach']]) {
     const h = new Host({ mode, map, bots: 6, squad: 3, seed }), w = h.world, M = w.map; run(h, 45);

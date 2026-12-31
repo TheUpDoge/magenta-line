@@ -58,11 +58,11 @@ export class Host {
   all(msg) { for (const c of this.clients.values()) c.conn.send(msg); }
   roster() { return [...this.world.players.values()].filter((p) => !p.unit).map((p) => [p.id, p.name, p.team, p.bot == null ? 0 : 1, p.kit, Math.round(p.score), p.kills, p.lost || 0, p.squad.length]); }
   sendMeta(full) {
-    const w = this.world, st = w.mode.status(), base = { t: 'meta', st, tick: w.tick, n: [w.destroyed.length, w.rocks.length, w.built.length] }; if (full || w.tick % 30 === 0) base.pl = this.roster();
+    const w = this.world, st = w.mode.status(), base = { t: 'meta', st, tick: w.tick, n: [w.destroyed.length, w.rocks.length, w.built.length] }; if (full || w.tick % 32 === 0) base.pl = this.roster();
     for (const c of this.clients.values()) {
       const m = { ...base }; m.sp = w.mode.spawns(c.p.team, c.p.id).map((s) => [s.id, s.name, Math.round(s.x * 10) / 10, Math.round(s.y * 10) / 10]);
       if (w.mode.units) m.un = w.mode.units(c.p.id).map((u) => [u.id, u.unit.k, u.unit.order, u.squad.length, Math.round(w.lead(u)?.x || 0), Math.round(w.lead(u)?.y || 0)]);
-      if (full || w.tick % 30 === 0) m.sq = c.p.squad.map((id) => { const s = w.byId.get(id); return [id, s.name, s.kit, s.rank]; }); c.conn.send(m);
+      if (full || w.tick % 32 === 0) m.sq = c.p.squad.map((id) => { const s = w.byId.get(id); return [id, s.name, s.kit, s.rank]; }); c.conn.send(m);
     }
   }
   step() {
@@ -72,7 +72,7 @@ export class Host {
       if (this.onPacket) this.onPacket(snap, ev); else for (const c of this.clients.values()) c.conn.send(pack({ t: 's', me: selfState(w, c.p), ev }, snap));
     }
     if (w.tick % 8 === 0) this.sendMeta();
-    if (w.over && !this.said) { this.said = true; this.sendMeta(true); this.all({ t: 'over', ...w.over, pl: this.roster(), squads: Object.fromEntries([...this.clients.values()].map((c) => [c.p.id, c.p.squad.map((id) => { const s = w.byId.get(id); return { name: s.name, kit: s.kit, rank: s.rank, kills: s.kills }; })])) }); }
+    if (w.over && !this.said) { this.said = true; this.sendMeta(true); this.all({ ...w.over, t: 'over', pl: this.roster(), squads: Object.fromEntries([...this.clients.values()].map((c) => [c.p.id, c.p.squad.map((id) => { const s = w.byId.get(id); return { name: s.name, kit: s.kit, rank: s.rank, kills: s.kills }; })])) }); }
     if (w.over) this.doneT += 1 / TICK;
   }
 }

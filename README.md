@@ -19,10 +19,10 @@ Solo play needs no server features, so `public/` also works on any static host. 
 
 | | Mouse and keyboard | Touch | Gamepad |
 |---|---|---|---|
-| Move | W A S D | left half of the screen | left stick |
+| Move | W A S D | drag anywhere on the left half | left stick |
 | Aim, fire | mouse, left button | right half, push further to fire | right stick, right trigger |
 | Sprint | Shift | push the stick to its edge | right bumper |
-| Throw or second weapon | right button | Throw | left trigger |
+| Throw or second weapon | right button | bottom right button | left trigger |
 | Gadget, fold a Strutter | Space | gadget button | left bumper |
 | Get in, plant, pull | E | button appears | A |
 | Squad hold or follow, attack | Q, F | Hold here, Kit bag | B, d-pad up |

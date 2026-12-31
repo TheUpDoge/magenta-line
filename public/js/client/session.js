@@ -9,7 +9,7 @@ import { MAP_IDS } from '../shared/maps.js';
 /** The match runner: a worker if the page allows one, otherwise this thread. */
 function runner(out) {
   let w = null, loop = null; const q = [];
-  const fallback = () => { if (loop) return; w?.terminate(); w = null; loop = new HostLoop(out); for (const m of q) loop.on(m); };
+  const fallback = () => { if (loop) return; w?.terminate(); w = null; loop = new HostLoop((o) => queueMicrotask(() => out(o))); for (const m of q) loop.on(m); };
   try { w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onerror = (e) => { e.preventDefault?.(); if (!heard) fallback(); else console.error(e.message); }; } catch { fallback(); }
   let heard = false; if (w) w.onmessage = (e) => { heard = true; q.length = 0; out(e.data); };
   return { post(m) { if (loop) loop.on(m); else { if (!heard) q.push(m); w.postMessage(m); } }, stop() { if (loop) loop.stop(); else w.terminate(); }, get worker() { return !loop; } };
@@ -70,7 +70,8 @@ export class Shared {
     } else { this.room.on('h', (e) => this.part(e.data)); this.tick = setInterval(() => this.tell(), 60); this.t0 = performance.now(); this.tell(); }
   }
   /* host side */
-  begin(opts) { this.opts = opts; this.run.post({ a: 'new', opts: { ...opts, snapEvery: 3 }, room: true }); this.run.post({ a: 'join', c: 'me', info: this.info }); for (const [k, m] of this.members) this.run.post({ a: 'join', c: k, info: m.info }); }
+  /** Matches are numbered, so a message that arrives late never lands in the next one. */
+  begin(opts) { this.opts = opts; this.game = (this.game || 0) + 1; this.starts = new Map(); this.run.post({ a: 'new', opts: { ...opts, snapEvery: 3 }, room: true }); this.run.post({ a: 'join', c: 'me', info: this.info }); for (const [k, m] of this.members) this.run.post({ a: 'join', c: k, info: m.info }); }
   announce() { this.lob?.announce({ code: this.code, mode: this.opts.mode, map: this.opts.map, mission: this.opts.mission || 0, players: 1 + this.members.size, max: this.max, by: this.info.name }); }
   readPeers() {
     const now = performance.now(), here = new Set();
@@ -78,25 +79,30 @@ export class Shared {
       const s = p.state; if (!s || typeof s !== 'object' || typeof s.key !== 'string' || s.key === this.key) continue; const k = s.key.slice(0, 12); here.add(k); let m = this.members.get(k);
       if (!m) { if (this.members.size >= this.max - 1) { this.emit(k, { t: 'err', m: 'That room is full' }); continue; } m = { info: s.info || {}, cmd: 0, seq: 0 }; this.members.set(k, m); this.run.post({ a: 'join', c: k, info: m.info, say: `${String(m.info.name || 'Trooper').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14)} tuned in` }); this.announce(); }
       m.seen = now; if (Array.isArray(s.i)) for (const a of s.i.slice(-8)) if (Array.isArray(a) && a[0] > m.seq) { m.seq = a[0]; this.run.post({ a: 'msg', c: k, m: { t: 'i', a } }); }
-      if (Array.isArray(s.c)) for (const c of s.c.slice(-12)) if (Array.isArray(c) && c[0] > m.cmd) { m.cmd = c[0]; this.run.post({ a: 'msg', c: k, m: c[1] }); }
+      if (Array.isArray(s.c)) for (const c of s.c.slice(-12)) if (Array.isArray(c) && c[0] > m.cmd) { m.cmd = c[0]; if (c[1]?.t === 'again') { const st = this.starts.get(k); if (st) this.push(k, st); } else this.run.post({ a: 'msg', c: k, m: c[1] }); }
     }
     for (const [k, m] of this.members) if (!here.has(k) && now - m.seen > 4000) { this.members.delete(k); this.run.post({ a: 'leave', c: k }); this.announce(); }
   }
   fromHost(o) {
     if (o.done) return;
     if (o.all) { const bytes = pack(o.all, o.snap); this.cb.packet(bytes); if (this.members.size) this.emit(0, b64(bytes)); }
-    else if (o.m) { if (o.c === 'me') this.cb.message(o.m); else if (o.m.t === 'chat' || o.m.t === 'over') { if (this.lastAll !== JSON.stringify(o.m)) { this.lastAll = JSON.stringify(o.m); this.emit(0, o.m); } } else this.emit(o.c, o.m); }
+    else if (o.m) { if (o.c === 'me') this.cb.message(o.m); else if (o.m.t === 'chat' || o.m.t === 'over') { if (this.lastAll !== JSON.stringify(o.m)) { this.lastAll = JSON.stringify(o.m); this.emit(0, o.m); } } else { if (o.m.t === 'start') this.starts.set(o.c, o.m); this.emit(o.c, o.m); } }
   }
   /** Messages are cut into parts small enough for the channel. String = binary packet, object = JSON. */
   emit(to, m) {
-    if (!to && m.t === 'over') for (const d of [900, 2500]) setTimeout(() => !this.left && this.push(0, m), d); this.push(to, m);
+    const g = this.game; if (!to && m.t === 'over') for (const d of [900, 2500]) setTimeout(() => !this.left && this.game === g && this.push(0, m), d); this.push(to, m);
   }
-  push(to, m) { const id = ++this.n, bin = typeof m === 'string', s = bin ? m : JSON.stringify(m), size = bin ? PART : Math.max(400, Math.floor(PART * s.length / Math.max(s.length, ENC.encode(JSON.stringify(s)).length))), k = Math.ceil(s.length / size); for (let i = 0; i < k; i++) this.room.emit('h', { to, id, i, k, b: bin ? 1 : 0, d: s.slice(i * size, (i + 1) * size) }).catch((e) => { if (e?.code === 'not_permitted' && !this.left) { this.cb.error('Only people who can contribute to this page can host. You can still join a room.'); this.leave(); } }); }
+  push(to, m) { const id = ++this.n, bin = typeof m === 'string', s = bin ? m : JSON.stringify(m), size = bin ? PART : Math.max(400, Math.floor(PART * s.length / Math.max(s.length, ENC.encode(JSON.stringify(s)).length))), k = Math.ceil(s.length / size); for (let i = 0; i < k; i++) this.room.emit('h', { to, id, g: this.game, i, k, b: bin ? 1 : 0, d: s.slice(i * size, (i + 1) * size) }).catch((e) => { if (e?.code === 'not_permitted' && !this.left) { this.cb.error('Only people who can contribute to this page can host. You can still join a room.'); this.leave(); } }); }
   /* guest side */
   part(p) {
     if (!p || typeof p.d !== 'string' || (p.to && p.to !== this.key)) return; this.heard = performance.now(); let s = p.d;
     if (p.k > 1) { let q = this.parts.get(p.id); if (!q) { q = { n: 0, d: [] }; this.parts.set(p.id, q); if (this.parts.size > 12) this.parts.delete(this.parts.keys().next().value); } if (q.d[p.i] === undefined) { q.d[p.i] = p.d; q.n++; } if (q.n < p.k) return; this.parts.delete(p.id); s = q.d.join(''); }
-    try { if (p.b) { if (this.started) this.cb.packet(unb64(s)); } else { const m = JSON.parse(s); if (m.t === 'start') this.started = true; if (m.t === 'err') { this.cb.error(m.m); this.leave(); } else this.cb.message(m); } } catch (e) { console.warn('bad packet', e); }
+    try {
+      const m = p.b ? null : JSON.parse(s); if (m?.t === 'start') { this.started = true; this.game = p.g; this.lost = 0; }
+      else if (this.started && p.g !== this.game && m?.t !== 'err') { // another match is on and its start never got here: ask for it
+        this.lost ||= this.heard; if (this.heard - this.lost > 900) { this.lost = this.heard; this.send({ t: 'again' }); } return;
+      }
+      if (p.b) { if (this.started) this.cb.packet(unb64(s)); } else { if (m.t === 'err') { this.cb.error(m.m); this.leave(); } else this.cb.message(m); } } catch (e) { console.warn('bad packet', e); }
   }
   tell() {
     const now = performance.now(); if (now - (this.heard || this.t0) > 9000) { this.cb.error(this.heard ? 'The host left, so the match ended.' : 'No room is answering to that code.'); this.leave(); return; }
