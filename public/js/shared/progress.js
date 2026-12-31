@@ -3,7 +3,7 @@
 import { AWARDS, KITS, KIT_IDS, PERKS, PERK_IDS, WEAPONS, GADGETS, SKILLS } from './defs.js';
 
 export const TOP = 50, CLASS_TOP = 20;
-/* One full 64 v 64 battle pays roughly 6,000 to 14,000. */
+/* A bot that plays a whole 64 v 64 battle earns 11,000 to 23,000. */
 const cost = (n) => 2000 + 600 * (n - 1), classCost = (n) => 1200 + 400 * (n - 1);
 const climb = (xp, price, top) => { let lv = 1, left = Math.max(0, Math.floor(+xp || 0)); while (lv < top && left >= price(lv)) left -= price(lv++); const need = lv < top ? price(lv) : 0; return { lv, into: need ? left : 0, need, part: need ? left / need : 1 }; };
 const TITLES = [[1, 'Bedroom Act'], [3, 'Open Mic'], [6, 'Garage Band'], [9, 'Opening Act'], [13, 'Club Night'], [17, 'Local Radio'], [21, 'Touring Act'], [26, 'Top Forty'], [31, 'Gold Record'], [36, 'Platinum'], [41, 'Headliner'], [46, 'Stadium Act'], [50, 'Legend of the Coast']];
