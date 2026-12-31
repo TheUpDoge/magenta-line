@@ -11,7 +11,9 @@ This is an original game. Its world, factions, maps, weapons, characters, models
 
 ## Play
 
-You need [Node.js](https://nodejs.org) 20 or newer.
+**[Play it in your browser](https://theupdoge.github.io/magenta-line/)**, on a computer or a phone. The campaign, bot battles and your career all work there with nothing to install.
+
+To play with friends, run your own copy. You need [Node.js](https://nodejs.org) 20 or newer.
 
 ```
 git clone https://github.com/TheUpDoge/magenta-line.git
@@ -103,7 +105,7 @@ Careers and campaigns are saved in the browser you play in. There are no account
 
 Behind a proxy that adds https, let WebSocket connections through to `/play`.
 
-The `public/` folder also works by itself on any static host, in any folder: the campaign, bot battles and career need no server. To play online from such a copy, open **Play online** and enter the address of a running server. If the copy is on https, the server has to be too.
+The `public/` folder also works by itself on any static host, in any folder: the campaign, bot battles and career need no server. To play online from such a copy, open **Play online** and enter the address of a running server. If the copy is on https, as the play link above is, the server has to be too.
 
 ## How it is put together
 

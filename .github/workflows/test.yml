@@ -3,11 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   node:
@@ -46,3 +47,47 @@ jobs:
       - run: npm install --no-save playwright@1
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser.mjs ${{ matrix.scenes }}
+
+  # The two jobs below put public/ on https://theupdoge.github.io/magenta-line/ once every test has passed.
+  # They need Settings > Pages > Source set to "GitHub Actions". Until then the first one says so and stops.
+  pages:
+    name: Is the play link on?
+    needs: [node, browser]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      source: ${{ steps.look.outputs.source }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null) || source=off
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+          if [ "$source" != workflow ]; then
+            echo "::notice::The play link is off. In Settings > Pages, set Source to GitHub Actions, then run this workflow again."
+          fi
+
+  play:
+    name: Update the play link
+    needs: pages
+    if: needs.pages.outputs.source == 'workflow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4

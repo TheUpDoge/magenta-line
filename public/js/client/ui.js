@@ -1001,7 +1001,12 @@ export class UI {
       put(
         box,
         S.server ? el('p', {}, `Nothing answered at ${S.server}.`) : null,
-        el('p', {}, 'There is no server behind this copy of the game. Run one with '),
+        el(
+          'p',
+          {},
+          'Online rooms need a server, and this copy of the game has none. The campaign and bot battles work as usual.',
+        ),
+        el('p', {}, 'To play with friends, run your own with '),
         el('code', {}, 'npm install && npm start'),
         el('p', {}, 'and open the address it prints, or connect to one that is already running:'),
         location.protocol === 'https:'

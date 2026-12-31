@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- A play link: the game runs from GitHub Pages and updates itself when the tests pass.
+- Links to it show a picture and a description when shared.
+- Play online says plainly when a copy of the game has no server.
+
 ## 0.4.0
 
 - The live battle shows above the menus on phones.

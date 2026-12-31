@@ -24,6 +24,8 @@ npm run test:browser              # everything, three to four minutes
 node tests/browser.mjs phone      # or one of: solo, phone, career, ends, elsewhere, server, shared
 ```
 
+Every push to `main` that passes the tests also updates the [play link](https://theupdoge.github.io/magenta-line/).
+
 ## Where things go
 
 | To add | Edit |
