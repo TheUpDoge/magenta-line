@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Clear roads, bridges, boardwalks, tram lines and doorways across the battle maps and campaign. Last Call now has a ring road around the transmitter.
+- Painted entrance arrows, full map previews and distinct square and diamond starting markers.
+- New field vehicle models and a motor pool guide with seat counts and durability. Vehicle handling and abilities are unchanged.
+- Coastal Command field manual with a new illustrated cover, service records and loadout cards.
+- Red Flamingo Brigade and Blue Tide uniforms, stronger outlines, quieter terrain and a survey grid on the map. The Static keep their grey uniforms.
+- Existing campaign, career and control settings keep their original save keys.
+
 ## 0.4.1
 
 - A play link: the game runs from GitHub Pages and updates itself when the tests pass.

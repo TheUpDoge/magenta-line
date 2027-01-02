@@ -1,2 +1,6 @@
-Archivo (c) The Archivo Project Authors and VT323 (c) The VT323 Project Authors: SIL Open Font License 1.1, https://openfontlicense.org
-Permanent Marker (c) Font Diner: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+All three fonts ship under the SIL Open Font License 1.1. See each accompanying LICENSE.txt for full terms.
+
+Archivo © 2020 The Archivo Project Authors
+Saira Stencil One © 2019 The Saira Stencil Project Authors
+  Latin 400 normal, unmodified, from @fontsource/saira-stencil-one 6.0.1
+VT323 © 2011 The VT323 Project Authors

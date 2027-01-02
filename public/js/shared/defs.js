@@ -3,8 +3,8 @@ export const TICK = 30;
 export const DT = 1 / TICK;
 
 export const TEAMS = [
-  { id: 0, name: 'Flamingo Brigade', short: 'Flamingo', color: '#ff4fa3' },
-  { id: 1, name: 'Cyan Tide', short: 'Tide', color: '#29d3e6' },
+  { id: 0, name: 'Flamingo Brigade', short: 'Flamingo', color: '#ff7161' },
+  { id: 1, name: 'Blue Tide', short: 'Tide', color: '#65baff' },
 ];
 
 // Button bits in an input frame.
@@ -385,7 +385,7 @@ export const WEAPONS = {
     snd: 'auto',
   },
   woof: {
-    name: 'Woofer shells',
+    name: 'Mortar shells',
     kind: 'lob',
     dmg: 150,
     blast: 5,
@@ -447,7 +447,7 @@ export const WEAPONS = {
   world: { name: 'The coast' },
   // What the second garage brought with it.
   scoop: {
-    name: 'Scoop cannon',
+    name: 'Foam cannon',
     dmg: 28,
     blast: 1.7,
     splash: 16,
@@ -475,7 +475,7 @@ export const WEAPONS = {
     snd: 'laser',
   },
   wax: {
-    name: 'Hot wax',
+    name: 'Flame jet',
     dmg: 10,
     rof: 15,
     kind: 'flame',
@@ -489,7 +489,7 @@ export const WEAPONS = {
     snd: 'flame',
   },
   quill: {
-    name: 'Feather cannon',
+    name: 'Deck gun',
     dmg: 21,
     rof: 2.4,
     pellets: 4,
@@ -501,7 +501,7 @@ export const WEAPONS = {
     at: 1.9,
     snd: 'shotgun',
   },
-  honk: { name: 'Honk', kind: 'honk', dmg: 14, range: 11, rof: 0.5, mag: 1, reload: 5, snd: 'honk' },
+  honk: { name: 'Sonic horn', kind: 'honk', dmg: 14, range: 11, rof: 0.5, mag: 1, reload: 5, snd: 'honk' },
   bomb: {
     name: 'Paint bombs',
     kind: 'lob',
@@ -515,7 +515,7 @@ export const WEAPONS = {
     snd: 'throw',
   },
   script: { name: 'Skywriting', kind: 'trail', spawns: 'smoke', rof: 1.9, mag: 6, reload: 14, snd: 'jet' },
-  stomp: { name: 'Bounce', dmg: 58, blast: 3.1, splash: 58, at: 0.9 },
+  stomp: { name: 'Jackal', dmg: 58, blast: 3.1, splash: 58, at: 0.9 },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 WEAPON_IDS.forEach((id, i) => {
@@ -707,7 +707,7 @@ export const DEPLOY_IDS = Object.keys(DEPLOYS);
    them, own means the driver cannot work it from their seat. */
 export const VEHICLES = {
   buggy: {
-    name: 'Coupe',
+    name: 'Scout 4×4',
     hp: 260,
     armor: 0.5,
     speed: 15,
@@ -724,7 +724,7 @@ export const VEHICLES = {
     zoom: 1.2,
   },
   hauler: {
-    name: 'Tour Bus',
+    name: 'Troop Carrier',
     hp: 760,
     armor: 0.14,
     speed: 10.5,
@@ -862,7 +862,7 @@ export const VEHICLES = {
     zoom: 1.35,
   },
   scoot: {
-    name: 'Scoot',
+    name: 'Dispatch Bike',
     hp: 130,
     armor: 0.8,
     speed: 17.5,
@@ -879,9 +879,9 @@ export const VEHICLES = {
     zoom: 1.2,
     pay: 100,
   },
-  // Artillery made out of a sound system. Shells land where you point, however far that is.
+  // A mobile mortar. Shells land where you point, however far that is.
   woofer: {
-    name: 'Woofer',
+    name: 'Mortar Truck',
     hp: 520,
     armor: 0.2,
     speed: 8.6,
@@ -925,9 +925,9 @@ export const VEHICLES = {
     wait: 100,
     pay: 500,
   },
-  // A lowrider with too much hydraulics. Jumps walls, ditches and other cars, and lands on people.
+  // A scout buggy with jump suspension. Jumps walls, ditches and other cars, and lands on people.
   bounce: {
-    name: 'Bounce',
+    name: 'Jackal',
     hp: 360,
     armor: 0.4,
     speed: 13.5,
@@ -946,7 +946,7 @@ export const VEHICLES = {
   },
   // Heals, rearms and repairs whoever is near it, slowly. The gun slows people down.
   softserve: {
-    name: 'Soft Serve',
+    name: 'Field Support',
     hp: 640,
     armor: 0.2,
     speed: 10.5,
@@ -965,9 +965,9 @@ export const VEHICLES = {
     wait: 36,
     pay: 250,
   },
-  // Lasers for aircraft, and a mirror ball that shows its side whoever is hiding.
+  // Lasers for aircraft, and a radar array that shows its side whoever is hiding.
   lights: {
-    name: 'Light Show',
+    name: 'Radar Truck',
     hp: 480,
     armor: 0.2,
     speed: 9.6,
@@ -988,7 +988,7 @@ export const VEHICLES = {
   },
   // A steamroller. Nothing in front of it stays standing, walls included, and it hardly notices being shot in the face.
   press: {
-    name: 'Vinyl Press',
+    name: 'Breach Roller',
     hp: 1400,
     armor: 0.06,
     speed: 5,
@@ -1012,9 +1012,9 @@ export const VEHICLES = {
     wait: 45,
     pay: 400,
   },
-  // Fast on water. On land it waddles.
+  // Fast on water. Slow on land.
   swan: {
-    name: 'Swan Song',
+    name: 'River Patrol',
     hp: 600,
     armor: 0.22,
     speed: 14.5,
@@ -1101,7 +1101,7 @@ export const CALLINS = {
   squad: { name: 'Reinforce squad', cost: 150, blurb: 'Missing troopers parachute in', self: true },
   drop: { name: 'Supply drop', cost: 100, blurb: 'Heals and rearms whoever opens it' },
   sweep: { name: 'Radar sweep', cost: 200, blurb: 'Shows every enemy for 12 seconds', self: true },
-  ride: { name: 'Coupe delivery', cost: 250, blurb: 'A fresh Coupe, by parachute' },
+  ride: { name: 'Scout 4×4 delivery', cost: 250, blurb: 'A fresh Scout 4×4, by parachute' },
   strike: { name: 'Fireworks show', cost: 500, blurb: 'Seven shells on the spot you point at' },
 };
 
@@ -1117,11 +1117,11 @@ export const BUILDS = {
 export const UNITS = {
   rifles: { name: 'Rifle squad', cost: 90, squad: ['vanguard', 'vanguard', 'patch', 'heavy'] },
   hunters: { name: 'Rocket squad', cost: 140, squad: ['breaker', 'breaker', 'wrench'] },
-  coupe: { name: 'Coupe', cost: 170, squad: ['vanguard', 'vanguard'], veh: 'buggy' },
+  coupe: { name: 'Scout 4×4', cost: 170, squad: ['vanguard', 'vanguard'], veh: 'buggy' },
   slab: { name: 'Slab', cost: 420, squad: ['wrench', 'vanguard'], veh: 'slab' },
-  bus: { name: 'Supply bus', cost: 160, squad: ['wrench', 'vanguard'], veh: 'hauler', order: 'haul' },
-  roller: { name: 'Vinyl press', cost: 360, squad: ['wrench', 'heavy'], veh: 'press' },
-  show: { name: 'Light show', cost: 240, squad: ['vanguard', 'longshot'], veh: 'lights' },
+  bus: { name: 'Supply truck', cost: 160, squad: ['wrench', 'vanguard'], veh: 'hauler', order: 'haul' },
+  roller: { name: 'Breach Roller', cost: 360, squad: ['wrench', 'heavy'], veh: 'press' },
+  show: { name: 'Radar Truck', cost: 240, squad: ['vanguard', 'longshot'], veh: 'lights' },
 };
 export const ORDERS = {
   capture: 'Take towers',
@@ -1141,7 +1141,7 @@ export const MODES = {
   },
   longwave: {
     name: 'Long Wave',
-    blurb: 'Towers pay for units, buses feed the towers, and the war ends when one headquarters falls.',
+    blurb: 'Towers pay for units, trucks restock the towers, and the war ends when one headquarters falls.',
     teams: true,
     minutes: 25,
   },
@@ -1176,10 +1176,10 @@ export const SKILLS = [
   { name: 'Rookie', react: 0.8, err: 0.24, fire: 0.4, nade: 0.4 },
   { name: 'Regular', react: 0.5, err: 0.15, fire: 0.55, nade: 0.6 },
   { name: 'Veteran', react: 0.3, err: 0.085, fire: 0.75, nade: 0.85 },
-  { name: 'Headliner', react: 0.16, err: 0.045, fire: 0.92, nade: 1 },
+  { name: 'Elite', react: 0.16, err: 0.045, fire: 0.92, nade: 1 },
 ];
 
-export const RANKS = ['Recruit', 'Roadie', 'Runner', 'Sergeant', 'Captain', 'Major', 'Headliner'];
+export const RANKS = ['Recruit', 'Trooper', 'Corporal', 'Sergeant', 'Captain', 'Major', 'Colonel'];
 
 export const CALLSIGNS = (
   'Dex Roxy Moss Tico Pilar Ozzie Juno Blip Nando Kit Marlow Sable Rook Dot Vito Lark Pepper Gus Wren Bash ' +

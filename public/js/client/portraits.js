@@ -10,7 +10,7 @@ function shoot(r, parts, tint, W, H, span, at, yaw) {
   const sc = new T.Scene(),
     mat = toyMaterial(),
     made = [];
-  sc.add(new T.HemisphereLight('#ffe2f2', '#6a4aa0', 2.1));
+  sc.add(new T.HemisphereLight('#fff5dc', '#79816b', 2.1));
   const sun = new T.DirectionalLight('#fff0d8', 2.6);
   sun.position.set(3, 6, 5);
   sc.add(sun);
@@ -57,9 +57,9 @@ function shoot(r, parts, tint, W, H, span, at, yaw) {
         for (let k = 0; k < 3; k++) im.data[o + k] = Math.round(((px[q + k] / 255) ** (1 / 2.2) * 255) / 18) * 18;
         im.data[o + 3] = 255;
       } else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) {
-        im.data[o] = 27;
-        im.data[o + 1] = 15;
-        im.data[o + 2] = 51;
+        im.data[o] = 21;
+        im.data[o + 1] = 30;
+        im.data[o + 2] = 26;
         im.data[o + 3] = 255;
       }
     }

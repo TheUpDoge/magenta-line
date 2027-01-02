@@ -81,7 +81,7 @@ function keys() {
   m.tower('Lighthouse', 64, 22);
   m.tower('Cabanas', 100, 88);
   for (const t of m.towers) if (t.x !== 64 || t.y !== 64) m.reserve(t.x, t.y, 3.5);
-  m.building(54, 48, 13, 8, {
+  m.building(50, 46, 13, 8, {
     style: 1,
     doors: 'nsw',
     inside: [
@@ -92,7 +92,7 @@ function keys() {
     sign: 'HOTEL',
   });
   m.building(20, 28, 8, 6, { style: 2, doors: 'se' });
-  m.building(33, 48, 7, 6, { style: 0, doors: 'nw' });
+  m.building(35, 37, 7, 6, { style: 0, doors: 'nw' });
   m.building(56, 110, 8, 5, { style: 3, doors: 'ne' });
   m.building(9, 93, 8, 6, { style: 2, doors: 'se' });
   m.nest(38, 49, -0.6);
@@ -106,12 +106,12 @@ function keys() {
   m.scatter('palm', 70, { on: [G.SAND, G.GRASS], gap: 1 });
   m.scatter('bush', 45, { on: [G.GRASS] });
   m.pad('buggy', 27, 99, 0, -T);
-  m.pad('buggy', 27, 108, 0, 0);
+  m.pad('buggy', 27, 109, 0, 0);
   m.pad('hauler', 13, 107, 0, -T);
   m.pad('skimmer', 34, 112, 0, 0);
   m.pad('dragonfly', 12, 112, 0, -T);
   m.pad('skimmer', 45, 38, -1, 0);
-  m.pad('slab', 33, 34, -1, 1);
+  m.pad('slab', 31, 31, -1, 1);
   m.pad('flak', 18, 98, 0, -0.7);
   m.pad('swan', 28, 115, 0, 0);
   m.pad('softserve', 22, 113, 0, 0);
@@ -187,8 +187,8 @@ function mall() {
   m.sym = false;
   m.building(43, 49, 34, 22, { style: 1, doors: 'nsew', tall: 3.6, inside: shops, sign: 'GALLERIA' });
   m.sym = true;
-  m.building(22, 8, 11, 9, { style: 4, solid: true, tall: 9 });
-  m.building(36, 8, 12, 10, {
+  m.building(22, 3, 11, 9, { style: 4, solid: true, tall: 9 });
+  m.building(36, 2, 12, 10, {
     style: 2,
     doors: 'se',
     inside: [
@@ -197,15 +197,15 @@ function mall() {
     ],
     sign: 'VIDEO',
   });
-  m.building(66, 9, 13, 9, { style: 0, doors: 'sw', sign: 'DINER' });
-  m.building(84, 8, 12, 9, { style: 5, solid: true, tall: 11 });
+  m.building(66, 3, 13, 9, { style: 0, doors: 'sw', sign: 'DINER' });
+  m.building(80, 3, 12, 9, { style: 5, solid: true, tall: 11 });
   m.building(22, 42, 11, 9, { style: 3, doors: 'es' });
   m.building(21, 58, 9, 11, { style: 4, solid: true, tall: 7 });
-  m.building(22, 80, 11, 9, { style: 0, doors: 'ew' });
-  m.building(44, 82, 12, 9, { style: 5, solid: true, tall: 10 });
+  m.building(22, 73, 11, 9, { style: 0, doors: 'ew' });
+  m.building(55, 72, 12, 9, { style: 5, solid: true, tall: 10 });
   m.building(3, 50, 9, 12, { style: 2, doors: 'en' });
   m.building(3, 74, 9, 9, { style: 1, doors: 'ne' });
-  m.building(68, 22, 14, 7, { style: 3, solid: true, tall: 6 });
+  m.building(64, 22, 14, 7, { style: 3, solid: true, tall: 6 });
   m.building(22, 22, 10, 7, { style: 1, doors: 'sn' });
   m.tower('Food Court', 60, 60);
   m.tower('Video Store', 28, 35);
@@ -214,17 +214,17 @@ function mall() {
   m.tower('Parking C', 82, 24);
   for (const t of m.towers) m.reserve(t.x, t.y, 3);
   for (const [x, y] of [
-    [40, 46],
+    [41, 46],
     [47, 45],
-    [54, 46],
-    [66, 45],
+    [54, 45],
+    [71, 45],
     [44, 77],
-    [90, 61],
-    [33, 64],
-    [24, 104],
-    [50, 34],
+    [88, 60],
+    [31, 63],
+    [24, 97],
+    [50, 37],
   ])
-    m.put('wreck', x, y, { force: true, rot: m.rng.int(0, 1) * T, v: m.rng.int(0, 3) });
+    m.put('wreck', x, y, { force: true, offRoute: true, rot: m.rng.int(0, 1) * T, v: m.rng.int(0, 3) });
   m.nest(40, 60, 0);
   m.nest(60, 41, -1.57);
   m.nest(20, 66, -1.57);
@@ -235,15 +235,15 @@ function mall() {
   m.scatter('barrel', 8, { on: [G.CONCRETE] });
   m.scatter('palm', 24, { on: [G.GRASS], gap: 1 });
   m.scatter('bush', 30, { on: [G.GRASS] });
-  m.pad('buggy', 20, 101, 0, -T);
+  m.pad('buggy', 21, 99, 0, -T);
   m.pad('hauler', 25, 110, 0, 0);
   m.pad('slab', 8, 98, 0, -T);
-  m.pad('strutter', 40, 40, -1, 0);
-  m.pad('buggy', 38, 70, -1, T);
+  m.pad('strutter', 42, 40, -1, 0);
+  m.pad('buggy', 33, 70, -1, T);
   m.pad('flak', 9, 113, 0, -0.7);
-  m.pad('softserve', 14, 98, 0, -T);
+  m.pad('softserve', 11, 94, 0, -T);
   m.pad('press', 52, 74, -1, 0);
-  m.pad('bounce', 27, 60, -1, -T);
+  m.pad('bounce', 27, 55, -1, -T);
   room(m);
   m.tapes = [
     { x: 9, y: 108 },
@@ -346,18 +346,18 @@ function canyon() {
   m.tower('Truck Stop', 108, 94);
   for (const t of m.towers) m.reserve(t.x, t.y, 5);
   m.building(20, 48, 8, 7, { style: 2, doors: 'es' });
-  m.building(36, 34, 9, 7, { style: 3, doors: 'sw', sign: 'GAS' });
-  m.building(62, 60, 7, 6, { style: 1, doors: 'nsw', sign: 'EAT' });
-  m.building(48, 80, 7, 9, { style: 0, doors: 'es' });
-  m.building(82, 108, 9, 7, { style: 2, doors: 'nw' });
+  m.building(27, 29, 9, 7, { style: 3, doors: 'sw', sign: 'GAS' });
+  m.building(62, 59, 7, 6, { style: 1, doors: 'nsw', sign: 'EAT' });
+  m.building(46, 81, 7, 9, { style: 0, doors: 'es' });
+  m.building(86, 122, 9, 7, { style: 2, doors: 'nw' });
   m.building(6, 104, 8, 7, { style: 3, doors: 'se' });
   for (const [x, y] of [
     [26, 40],
-    [64, 78],
-    [84, 104],
-    [40, 62],
+    [64, 79],
+    [83, 110],
+    [39, 66],
   ])
-    m.put('wreck', x, y, { force: true, rot: m.rng.int(0, 1) * T, v: 1 });
+    m.put('wreck', x, y, { force: true, offRoute: true, rot: m.rng.int(0, 1) * T, v: 1 });
   m.nest(38, 50, 0.4);
   m.nest(58, 76, -0.8);
   m.nest(32, 92, -1.6);
@@ -368,15 +368,15 @@ function canyon() {
   m.scatter('bush', 50, { on: [G.SAND, G.DIRT] });
   m.scatter('barrel', 9, { on: [G.SAND] });
   m.scatter('crate', 9, { on: [G.SAND] });
-  m.pad('slab', 28, 122, 0, -0.4);
-  m.pad('slab', 16, 110, 0, -T);
-  m.pad('buggy', 26, 114, 0, -0.8);
+  m.pad('slab', 28, 124, 0, -0.4);
+  m.pad('slab', 17, 111, 0, -T);
+  m.pad('buggy', 30, 110, 0, -0.8);
   m.pad('hauler', 24, 130, 0, 0);
   m.pad('dragonfly', 9, 126, 0, -T);
   m.pad('buggy', 40, 50, -1, 0);
-  m.pad('strutter', 56, 90, -1, -T);
+  m.pad('strutter', 54, 92, -1, -T);
   m.pad('flak', 12, 116, 0, -0.7);
-  m.pad('lights', 32, 114, 0, 0);
+  m.pad('lights', 34, 112, 0, 0);
   m.pad('softserve', 16, 132, 0, 0);
   m.pad('press', 60, 58, -1, 0);
   m.pad('bounce', 72, 96, -1, 0);
@@ -476,10 +476,10 @@ function ridge() {
   m.building(14, 38, 9, 7, { style: 3, doors: 'es', sign: 'LODGE' });
   m.building(33, 54, 8, 7, { style: 2, doors: 'nw' });
   m.building(60, 109, 9, 6, { style: 0, doors: 'nw' });
-  m.building(46, 94, 7, 7, { style: 3, doors: 'se' });
-  m.building(62, 50, 7, 5, { style: 4, doors: 'sw' });
+  m.building(44, 95, 7, 7, { style: 3, doors: 'se' });
+  m.building(58, 50, 7, 5, { style: 4, doors: 'sw' });
   m.building(6, 92, 8, 7, { style: 2, doors: 'se' });
-  m.building(76, 14, 8, 6, { style: 1, doors: 'sw' });
+  m.building(77, 12, 8, 6, { style: 1, doors: 'se' });
   m.nest(34, 47, 0);
   m.nest(54, 97, -1.6);
   m.nest(56, 58, 3.6);
@@ -488,16 +488,16 @@ function ridge() {
   m.scatter('rock', 22, { on: [G.SNOW, G.DIRT], gap: 1 });
   m.scatter('crate', 9, { on: [G.SNOW] });
   m.scatter('barrel', 7, { on: [G.SNOW] });
-  m.pad('slab', 24, 104, 0, -T);
+  m.pad('slab', 26, 104, 0, -T);
   m.pad('skimmer', 25, 114, 0, 0);
   m.pad('buggy', 12, 102, 0, -T);
   m.pad('hauler', 20, 120, 0, 0);
-  m.pad('strutter', 38, 60, -1, 0);
+  m.pad('strutter', 37, 64, -1, 0);
   m.pad('dragonfly', 8, 118, 0, -T);
   m.pad('flak', 8, 108, 0, -0.7);
   m.pad('softserve', 14, 119, 0, 0);
-  m.pad('press', 56, 73, -1, 0);
-  m.pad('scoot', 26, 108, 0, 0);
+  m.pad('press', 48, 71, -1, 0);
+  m.pad('scoot', 30, 105, 0, 0);
   room(m);
   m.tapes = [
     { x: 9, y: 113 },
@@ -605,7 +605,7 @@ function boardwalk() {
   m.tower('Tilt House', 96, 82);
   m.tower('Aquarium', 58, 19);
   for (const t of m.towers) m.reserve(t.x, t.y, 4);
-  m.building(10, 30, 10, 7, {
+  m.building(9, 30, 10, 7, {
     style: 1,
     doors: 'es',
     inside: [
@@ -616,12 +616,12 @@ function boardwalk() {
     ],
     sign: 'ARCADE',
   });
-  m.building(30, 40, 8, 6, { style: 5, doors: 'nw' });
-  m.building(48, 94, 9, 7, { style: 2, doors: 'es', sign: 'PIZZA' });
-  m.building(66, 102, 9, 6, { style: 0, doors: 'nw' });
-  m.building(40, 46, 9, 7, { style: 3, doors: 'es', inside: [['shelf', 4, 3]] });
-  m.building(40, 64, 8, 8, { style: 1, doors: 'ne' });
-  m.building(56, 45, 9, 5, { style: 5, doors: 'sn', sign: 'PRIZES' });
+  m.building(33, 34, 8, 6, { style: 5, doors: 'nw' });
+  m.building(46, 92, 9, 7, { style: 2, doors: 'es', sign: 'PIZZA' });
+  m.building(66, 103, 9, 6, { style: 0, doors: 'nw' });
+  m.building(45, 53, 9, 7, { style: 3, doors: 'es', inside: [['shelf', 4, 3]] });
+  m.building(38, 62, 8, 8, { style: 1, doors: 'ne' });
+  m.building(49, 45, 9, 5, { style: 5, doors: 'sn', sign: 'PRIZES' });
   m.decor.push({ t: 'wheel', x: 60, y: 53.5 });
   m.nest(52, 58, 0.2);
   m.nest(30, 86, -0.8);
@@ -632,18 +632,18 @@ function boardwalk() {
   m.scatter('lamp', 18, { on: [G.BOARDS], gap: 2 });
   m.scatter('umbrella', 12, { on: [G.SAND], gap: 1 });
   m.scatter('palm', 26, { on: [G.SAND], gap: 1 });
-  m.pad('buggy', 21, 98, 0, -0.8);
-  m.pad('strutter', 24, 104, 0, 0);
+  m.pad('buggy', 28, 99, 0, -0.8);
+  m.pad('strutter', 25, 108, 0, 0);
   m.pad('skimmer', 32, 113, 0, 0);
   m.pad('skimmer', 10, 82, 0, -T);
-  m.pad('hauler', 12, 96, 0, -T);
+  m.pad('hauler', 11, 96, 0, -T);
   m.pad('dragonfly', 8, 112, 0, -T);
-  m.pad('strutter', 50, 70, -1, 0);
+  m.pad('strutter', 52, 74, -1, 0);
   m.pad('flak', 8, 100, 0, -0.7);
   m.pad('swan', 25, 114, 0, 0);
-  m.pad('softserve', 21, 108, 0, 0);
+  m.pad('softserve', 21, 109, 0, 0);
   m.pad('bounce', 42, 57, -1, 0);
-  m.pad('swan', 62, 88, -1, 0);
+  m.pad('swan', 64, 88, -1, 0);
   room(m);
   m.tapes = [
     { x: 9, y: 106 },
@@ -794,26 +794,26 @@ function mile() {
       ['arcade', 4, 5],
     ];
   m.building(110, 66, 12, 10, { style: 1, doors: 'nsew', inside: arc, sign: 'ARCADE' });
-  m.building(110, 84, 12, 9, { style: 5, doors: 'ne', inside: shelf, sign: 'TAPES' });
-  m.building(98, 63, 8, 8, { style: 4, solid: true, tall: 9 });
+  m.building(110, 87, 12, 9, { style: 5, doors: 'ne', inside: shelf, sign: 'TAPES' });
+  m.building(92, 63, 8, 8, { style: 4, solid: true, tall: 9 });
   m.building(90, 88, 11, 8, { style: 2, doors: 'se' });
   m.building(112, 100, 10, 8, { style: 3, doors: 'ns', sign: 'DINER' });
-  m.building(38, 50, 11, 8, { style: 2, doors: 'se', inside: shelf, sign: 'MOTEL' });
+  m.building(40, 51, 11, 8, { style: 2, doors: 'se', inside: shelf, sign: 'MOTEL' });
   m.building(60, 48, 8, 12, { style: 2, doors: 'ws' });
   m.building(60, 68, 10, 8, { style: 0, doors: 'nw' });
   m.building(36, 66, 9, 7, { style: 4, solid: true, tall: 7 });
-  m.building(54, 118, 9, 7, { style: 0, doors: 'es' });
+  m.building(54, 116, 9, 7, { style: 0, doors: 'es' });
   m.building(70, 114, 8, 7, { style: 3, doors: 'sw', sign: 'FERRY' });
-  m.building(34, 104, 9, 8, { style: 1, doors: 'ne' });
+  m.building(39, 100, 9, 8, { style: 1, doors: 'ne' });
   m.building(60, 94, 10, 8, { style: 5, doors: 'ws' });
-  m.building(88, 44, 11, 8, { style: 1, doors: 'ne', inside: arc, sign: 'ROLLER' });
+  m.building(69, 44, 11, 8, { style: 1, doors: 'ne', inside: arc, sign: 'ROLLER' });
   m.building(92, 22, 10, 7, { style: 3, doors: 'se' });
-  m.building(118, 24, 12, 7, { style: 2, doors: 'sw' });
+  m.building(118, 22, 12, 7, { style: 2, doors: 'sw' });
   m.building(66, 24, 9, 8, { style: 0, doors: 'es' });
   m.building(158, 106, 9, 8, { style: 3, doors: 'sw', sign: 'SPLASH' });
   m.building(138, 110, 8, 7, { style: 1, doors: 'se' });
-  m.building(166, 122, 9, 6, { style: 0, doors: 'nw' });
-  m.building(126, 112, 9, 8, { style: 4, solid: true, tall: 8 });
+  m.building(166, 128, 9, 6, { style: 0, doors: 'nw' });
+  m.building(126, 110, 9, 8, { style: 4, solid: true, tall: 8 });
   m.building(26, 32, 9, 8, { style: 5, doors: 'se' });
   m.building(46, 32, 9, 7, { style: 0, doors: 'se' });
   for (const [x, y, a] of [
@@ -834,53 +834,53 @@ function mile() {
   ])
     m.nest(x, y, a);
   for (const [x, y] of [
-    [70, 83],
-    [98, 79],
-    [118, 84],
-    [52, 92],
-    [103, 58],
-    [105, 104],
-    [82, 60],
-    [140, 122],
-    [44, 118],
+    [70, 88],
+    [92, 74],
+    [108, 85],
+    [56, 92],
+    [108, 58],
+    [107, 104],
+    [83, 60],
+    [149, 127],
+    [44, 112],
   ])
-    m.put('wreck', x, y, { force: true, rot: m.rng.int(0, 1) * T, v: m.rng.int(0, 3) });
+    m.put('wreck', x, y, { force: true, offRoute: true, rot: m.rng.int(0, 1) * T, v: m.rng.int(0, 3) });
   park(m, 0, [
-    ['slab', 30, 72, 0],
-    ['slab', 30, 88, 0],
+    ['slab', 31, 72, 0],
+    ['slab', 31, 88, 0],
     ['woofer', 10, 86, 0],
-    ['hauler', 26, 66, -T],
-    ['hauler', 24, 96, T],
-    ['buggy', 34, 80, 0],
+    ['hauler', 19, 61, -T],
+    ['hauler', 23, 97, T],
+    ['buggy', 35, 75, 0],
     ['buggy', 18, 94, T],
     ['buggy', 18, 66, -T],
     ['scoot', 32, 76, 0],
-    ['scoot', 32, 84, 0],
+    ['scoot', 35, 86, 0],
     ['scoot', 14, 68, -T],
     ['strutter', 12, 62, 0],
     ['dragonfly', 8, 72, 0],
     ['dragonfly', 8, 96, 0],
     ['blimp', 14, 104, 0],
     ['skimmer', 40, 131, 0],
-    ['flak', 28, 60, 0],
-    ['flak', 32, 98, 0],
-    ['softserve', 30, 104, 0],
+    ['flak', 28, 58, 0],
+    ['flak', 34, 97, 0],
+    ['softserve', 28, 105, 0],
     ['lights', 9, 80, 0],
     ['skywriter', 8, 54, 0],
     ['swan', 30, 128, 0],
     ['bounce', 24, 60, -T],
   ]);
   park(m, -1, [
-    ['buggy', 60, 82, 0],
-    ['scoot', 80, 130, 0],
+    ['buggy', 58, 77, 0],
+    ['scoot', 71, 128, 0],
     ['skimmer', 94, 112, 0],
-    ['slab', 100, 74, 0],
+    ['slab', 99, 74, 0],
     ['scoot', 110, 30, 0],
     ['flak', 122, 58, 1.5],
-    ['buggy', 144, 129, 0],
-    ['woofer', 70, 40, 0],
-    ['press', 118, 84, 0],
-    ['bounce', 104, 116, 0],
+    ['buggy', 142, 130, 0],
+    ['woofer', 65, 34, 0],
+    ['press', 110, 99, 0],
+    ['bounce', 109, 116, 0],
     ['swan', 96, 118, 0],
   ]);
   m.scatter('crate', 26, { on: [G.CONCRETE, G.GRASS] });
@@ -1035,7 +1035,7 @@ function basin() {
   m.tower('Silo Nine', 192, 34, 8);
   m.tower('Radio Mesa', 150, 124, 8);
   for (const t of m.towers) m.reserve(t.x, t.y, 5);
-  m.building(50, 54, 10, 8, {
+  m.building(48, 55, 10, 8, {
     style: 3,
     doors: 'en',
     inside: [
@@ -1044,17 +1044,17 @@ function basin() {
     ],
     sign: 'MOTEL',
   });
-  m.building(66, 38, 9, 7, { style: 2, doors: 'sw' });
+  m.building(66, 34, 9, 7, { style: 2, doors: 'sw' });
   m.building(66, 56, 8, 7, { style: 0, doors: 'nw' });
   m.building(52, 114, 10, 8, { style: 4, doors: 'es' });
-  m.building(70, 116, 8, 6, { style: 4, solid: true, tall: 8 });
-  m.building(70, 130, 9, 7, { style: 2, doors: 'nw' });
+  m.building(76, 106, 8, 6, { style: 4, solid: true, tall: 8 });
+  m.building(78, 135, 9, 7, { style: 2, doors: 'nw' });
   m.building(92, 26, 10, 7, { style: 1, doors: 'se', sign: 'MOVIES' });
-  m.building(112, 26, 9, 7, { style: 3, doors: 'sw' });
-  m.building(94, 42, 7, 6, { style: 0, doors: 'ne' });
-  m.building(116, 66, 9, 8, { style: 2, doors: 'se', sign: 'GAS' });
-  m.building(138, 118, 7, 7, { style: 3, doors: 'es' });
-  m.building(156, 114, 9, 7, { style: 4, doors: 'sw' });
+  m.building(112, 23, 9, 7, { style: 3, doors: 'sw' });
+  m.building(94, 48, 7, 6, { style: 0, doors: 'ne' });
+  m.building(101, 63, 9, 8, { style: 2, doors: 'se', sign: 'GAS' });
+  m.building(137, 104, 7, 7, { style: 3, doors: 'es' });
+  m.building(166, 126, 9, 7, { style: 4, doors: 'sw' });
   m.building(26, 10, 11, 8, {
     style: 5,
     doors: 'se',
@@ -1084,51 +1084,51 @@ function basin() {
   ])
     m.nest(x, y, a);
   for (const [x, y] of [
-    [58, 70],
-    [84, 78],
-    [120, 90],
-    [44, 118],
-    [90, 40],
-    [112, 116],
-    [136, 92],
+    [54, 70],
+    [90, 79],
+    [122, 88],
+    [43, 115],
+    [90, 44],
+    [112, 113],
+    [134, 94],
   ])
-    m.put('wreck', x, y, { force: true, rot: m.rng.int(0, 1) * T, v: 1 });
+    m.put('wreck', x, y, { force: true, offRoute: true, rot: m.rng.int(0, 1) * T, v: 1 });
   park(m, 0, [
     ['slab', 32, 72, 0],
-    ['slab', 32, 88, 0],
-    ['slab', 24, 98, T],
+    ['slab', 31, 88, 0],
+    ['slab', 21, 100, T],
     ['woofer', 9, 88, 0],
-    ['hauler', 26, 64, -T],
+    ['hauler', 31, 66, -T],
     ['hauler', 16, 98, T],
-    ['buggy', 35, 80, 0],
+    ['buggy', 36, 78, 0],
     ['buggy', 18, 64, -T],
     ['scoot', 33, 76, 0],
-    ['scoot', 33, 84, 0],
+    ['scoot', 35, 89, 0],
     ['scoot', 12, 66, -T],
     ['strutter', 10, 58, 0],
     ['strutter', 10, 102, 0],
     ['dragonfly', 8, 70, 0],
     ['dragonfly', 7, 94, 0],
     ['blimp', 14, 112, 0],
-    ['flak', 28, 56, 0],
-    ['flak', 30, 104, 0],
-    ['softserve', 38, 86, 0],
+    ['flak', 25, 56, 0],
+    ['flak', 34, 106, 0],
+    ['softserve', 39, 90, 0],
     ['lights', 9, 79, 0],
     ['skywriter', 30, 12, 0],
     ['press', 38, 74, 0],
     ['bounce', 22, 108, T],
   ]);
   park(m, -1, [
-    ['buggy', 58, 82, 0],
-    ['scoot', 78, 126, 0],
+    ['buggy', 56, 82, 0],
+    ['scoot', 78, 122, 0],
     ['slab', 98, 66, 0],
     ['strutter', 44, 16, 0],
-    ['scoot', 122, 45, 0],
+    ['scoot', 124, 47, 0],
     ['flak', 120, 60, 1.5],
-    ['buggy', 144, 114, 0],
-    ['woofer', 79, 43, 0],
-    ['press', 94, 82, 0],
-    ['bounce', 82, 76, 0],
+    ['buggy', 152, 109, 0],
+    ['woofer', 78, 38, 0],
+    ['press', 87, 83, 0],
+    ['bounce', 81, 73, 0],
     ['skywriter', 60, 14, 0],
   ]);
   m.scatter('rock', 90, { on: [G.SAND, G.DIRT], gap: 1 });
@@ -1275,7 +1275,7 @@ function canal() {
   m.building(107, 44, 12, 9, { style: 2, doors: 'sw', inside: shelf, sign: 'KARAOKE' });
   m.building(135, 45, 12, 8, { style: 5, solid: true, tall: 9 });
   m.building(37, 64, 11, 8, { style: 0, doors: 'ne' });
-  m.building(37, 88, 11, 9, { style: 2, doors: 'es', sign: 'ROOMS' });
+  m.building(38, 87, 11, 9, { style: 2, doors: 'es', sign: 'ROOMS' });
   m.building(36, 40, 10, 9, { style: 3, doors: 'es' });
   m.building(37, 20, 11, 6, { style: 1, solid: true, tall: 6 });
   m.building(62, 3, 12, 7, { style: 5, doors: 'sw' });
@@ -1303,46 +1303,46 @@ function canal() {
   ])
     m.nest(x, y, a);
   for (const [x, y] of [
-    [66, 58],
-    [96, 102],
-    [54, 78],
-    [101, 30],
-    [150, 14],
-    [120, 57],
-    [44, 100],
+    [66, 50],
+    [94, 106],
+    [57, 78],
+    [104, 24],
+    [148, 17],
+    [120, 50],
+    [44, 106],
   ])
-    m.place('wreck', x, y, { force: true, rot: m.rng.int(0, 1) * T, v: m.rng.int(0, 3) });
+    m.place('wreck', x, y, { force: true, offRoute: true, rot: m.rng.int(0, 1) * T, v: m.rng.int(0, 3) });
   park(m, 0, [
-    ['slab', 31, 74, 0],
-    ['slab', 31, 86, 0],
+    ['slab', 32, 75, 0],
+    ['slab', 31, 85, 0],
     ['woofer', 9, 88, 0],
-    ['hauler', 24, 63, -T],
+    ['hauler', 19, 60, -T],
     ['hauler', 20, 97, T],
     ['buggy', 34, 80, 0],
     ['bounce', 15, 63, -T],
-    ['scoot', 28, 68, 0],
-    ['scoot', 28, 92, 0],
+    ['scoot', 33, 71, 0],
+    ['scoot', 23, 91, 0],
     ['scoot', 14, 68, -T],
     ['strutter', 10, 58, 0],
     ['dragonfly', 8, 70, 0],
     ['skywriter', 8, 100, 0],
     ['blimp', 14, 110, 0],
-    ['swan', 28, 119, T],
+    ['swan', 25, 119, T],
     ['swan', 40, 119, T],
     ['skimmer', 12, 44, -T],
-    ['softserve', 28, 104, 0],
+    ['softserve', 33, 104, 0],
     ['lights', 10, 80, 0],
-    ['flak', 32, 62, 0],
-    ['flak', 34, 97, 0],
+    ['flak', 30, 61, 0],
+    ['flak', 31, 99, 0],
   ]);
   park(m, -1, [
-    ['bounce', 64, 101, 0],
+    ['bounce', 63, 108, 0],
     ['scoot', 60, 21, 0],
-    ['swan', 86, 57, 0],
-    ['press', 108, 102, 0],
-    ['skimmer', 97, 24, 0],
+    ['swan', 83, 52, 0],
+    ['press', 108, 96, 0],
+    ['skimmer', 96, 27, 0],
     ['flak', 128, 48, 1.5],
-    ['buggy', 120, 101, 0],
+    ['buggy', 114, 97, 0],
     ['scoot', 150, 24, 0],
   ]);
   m.scatter('lamp', 90, { on: [G.CONCRETE], gap: 1 });
@@ -1519,7 +1519,7 @@ function terminal() {
     ],
     sign: 'HANGAR 2',
   });
-  m.building(67, 112, 10, 7, { style: 3, doors: 'nw' });
+  m.building(48, 134, 10, 7, { style: 3, doors: 'nw' });
   m.building(110, 12, 12, 9, {
     style: 5,
     doors: 'es',
@@ -1536,12 +1536,12 @@ function terminal() {
   m.building(157, 14, 11, 8, { style: 4, solid: true, tall: 7 });
   m.reserve(128, 69.5, 3);
   m.reserve(113, 80, 2.5);
-  m.jet(98, 67);
-  m.jet(154, 67, Math.PI);
-  m.jet(181, 21);
+  m.jet(98, 69);
+  m.jet(154, 69, Math.PI);
+  m.jet(180, 24);
   for (const [x, y, r] of [
     [84, 116.5, 2.6],
-    [73, 103, 2.6],
+    [70, 104, 2.6],
     [91, 105, 2.2],
   ])
     m.silo(x, y, r);
@@ -1565,14 +1565,14 @@ function terminal() {
   ])
     m.nest(x, y, a);
   park(m, 0, [
-    ['slab', 31, 77, 0],
+    ['slab', 31, 76, 0],
     ['slab', 32, 90, 0],
     ['woofer', 9, 88, 0],
     ['hauler', 14, 66, -T],
-    ['hauler', 22, 98, T],
-    ['buggy', 36, 83, 0],
+    ['hauler', 15, 102, T],
+    ['buggy', 36, 78, 0],
     ['bounce', 15, 97, T],
-    ['scoot', 32, 72, 0],
+    ['scoot', 34, 72, 0],
     ['scoot', 28, 94, 0],
     ['scoot', 10, 72, -T],
     ['strutter', 10, 58, 0],
@@ -1584,17 +1584,17 @@ function terminal() {
     ['lights', 9, 98, 0],
     ['press', 38, 90, 0],
     ['flak', 37, 58, 0],
-    ['flak', 34, 106, 0],
+    ['flak', 34, 105, 0],
   ]);
   m.pad('tram', 27, 61, 0, -0.8);
   park(m, -1, [
-    ['bounce', 70, 98, 0],
-    ['scoot', 104, 27, 0],
+    ['bounce', 68, 98, 0],
+    ['scoot', 104, 26, 0],
     ['lights', 84, 53, 0],
-    ['softserve', 76, 126, 0],
+    ['softserve', 68, 117, 0],
     ['skywriter', 126, 34, 0],
     ['flak', 106, 56, 1.5],
-    ['buggy', 136, 100, 0],
+    ['buggy', 136, 104, 0],
     ['scoot', 66, 140, 0],
   ]);
   m.scatter('cone', 60, { on: [G.CONCRETE] });
@@ -1649,7 +1649,7 @@ function aurora() {
     G.ICE,
     G.ICE,
   );
-  m.blob(106, 92, 8, G.DEEP, { ry: 6 });
+  m.blob(109, 91, 8, G.DEEP, { ry: 6 });
   m.blob(112, 62, 6, G.DEEP, { ry: 5 });
   m.blob(128, 80, 9, G.SNOW, { ry: 8 });
   for (const [x, y, r, h] of [
@@ -1750,8 +1750,8 @@ function aurora() {
     ],
     sign: 'SMELTER',
   });
-  m.building(46, 72, 10, 7, { style: 3, doors: 'ne' });
-  m.building(62, 104, 10, 8, {
+  m.building(45, 70, 10, 7, { style: 3, doors: 'ne' });
+  m.building(72, 101, 10, 8, {
     style: 2,
     doors: 'ws',
     sign: 'CANTEEN',
@@ -1760,8 +1760,8 @@ function aurora() {
       ['shelf', 6, 4],
     ],
   });
-  m.building(44, 116, 9, 7, { style: 1, doors: 'ne' });
-  m.building(62, 122, 9, 7, { style: 4, solid: true, tall: 6 });
+  m.building(51, 120, 9, 7, { style: 1, doors: 'ne' });
+  m.building(62, 124, 9, 7, { style: 4, solid: true, tall: 6 });
   m.building(92, 12, 12, 8, {
     style: 5,
     doors: 'es',
@@ -1775,17 +1775,17 @@ function aurora() {
   m.building(112, 4, 10, 8, { style: 3, doors: 'sw' });
   m.building(94, 44, 9, 7, { style: 2, doors: 'ne' });
   m.building(206, 38, 10, 7, { style: 1, doors: 'sw', sign: 'LODGE' });
-  m.building(186, 54, 9, 7, { style: 5, doors: 'ne' });
-  m.building(36, 92, 9, 7, { style: 0, doors: 'ne' });
+  m.building(186, 52, 9, 7, { style: 5, doors: 'ne' });
+  m.building(36, 88, 9, 7, { style: 0, doors: 'ne' });
   for (const [x, y, r] of [
-    [70, 50, 3.2],
-    [77, 51, 2.4],
-    [50, 52, 2.6],
-    [47, 106, 3],
-    [70, 114, 2.4],
+    [69, 43, 3.2],
+    [77, 55, 2.4],
+    [50, 47, 2.6],
+    [50, 96, 3],
+    [66, 97, 2.4],
     [88, 16, 2.2],
     [122, 29, 2.4],
-    [208, 56, 3],
+    [206, 56, 3],
   ])
     m.silo(x, y, r);
   for (const [x, y, a] of [
@@ -1807,14 +1807,14 @@ function aurora() {
   park(m, 0, [
     ['slab', 32, 73, 0],
     ['slab', 33, 86, 0],
-    ['slab', 26, 98, T],
+    ['slab', 28, 102, T],
     ['woofer', 9, 88, 0],
     ['hauler', 14, 66, -T],
     ['hauler', 18, 98, T],
-    ['buggy', 36, 80, 0],
+    ['buggy', 41, 76, 0],
     ['buggy', 10, 96, T],
     ['scoot', 33, 67, 0],
-    ['scoot', 32, 92, 0],
+    ['scoot', 33, 92, 0],
     ['scoot', 8, 74, -T],
     ['strutter', 10, 58, 0],
     ['strutter', 10, 104, 0],
@@ -1822,20 +1822,20 @@ function aurora() {
     ['skywriter', 34, 100, 0],
     ['blimp', 16, 114, 0],
     ['softserve', 37, 73, 0],
-    ['lights', 22, 106, 0],
+    ['lights', 20, 106, 0],
     ['press', 38, 66, 0],
     ['flak', 37, 60, 0],
     ['flak', 40, 98, 0],
   ]);
   m.pad('tram', 26, 58, 0, -T);
   park(m, -1, [
-    ['buggy', 56, 88, 0],
-    ['scoot', 74, 118, 0],
+    ['buggy', 54, 88, 0],
+    ['scoot', 75, 113, 0],
     ['press', 84, 62, 0],
-    ['bounce', 100, 118, 0],
+    ['bounce', 100, 114, 0],
     ['softserve', 128, 40, 0],
     ['flak', 116, 48, 1.5],
-    ['skimmer', 104, 78, 0],
+    ['skimmer', 104, 79, 0],
     ['strutter', 86, 34, 0],
   ]);
   m.scatter('pine', 320, { on: [G.SNOW], gap: 1 });
@@ -1957,18 +1957,18 @@ function speedway() {
   m.nest(34, 38, 0.8);
   m.nest(22, 26, 3.8);
   m.nest(46, 76, 2.4);
-  m.place('wreck', 90, 92, { force: true, rot: 0, v: 1 });
-  m.place('wreck', 48, 24, { force: true, rot: T, v: 2 });
-  m.pad('bounce', 24, 98, 0, -0.6);
+  m.place('wreck', 91, 99, { force: true, offRoute: true, rot: 0, v: 1 });
+  m.place('wreck', 42, 32, { force: true, offRoute: true, rot: T, v: 2 });
+  m.pad('bounce', 25, 98, 0, -0.6);
   m.pad('buggy', 18, 90, 0, -T);
   m.pad('scoot', 12, 90, 0, -T);
   m.pad('scoot', 26, 104, 0, 0);
-  m.pad('slab', 28, 92, 0, -0.6);
+  m.pad('slab', 29, 95, 0, -0.6);
   m.pad('lights', 9, 96, 0, -T);
   m.pad('dragonfly', 7, 109, 0, -T);
   m.pad('softserve', 30, 108, 0, 0);
   m.pad('press', 62, 76, -1, 0);
-  m.pad('bounce', 46, 58, -1, 0);
+  m.pad('bounce', 46, 63, -1, 0);
   m.pad('strutter', 78, 78, -1, 0);
   m.pad('flak', 60, 38, -1, -T);
   room(m);
@@ -2121,7 +2121,7 @@ function docks() {
   ])
     m.place('container', x, y, { rot: T, v: c++ % 12 });
   m.crane(46, 9);
-  m.crane(68, 78, T);
+  m.crane(75, 81, T);
   m.building(6, 34, 10, 8, {
     style: 2,
     doors: 'es',
@@ -2139,17 +2139,17 @@ function docks() {
   m.nest(46, 32, 1.6);
   m.nest(34, 62, 0);
   m.nest(56, 96, 0);
-  m.pad('buggy', 24, 92, 0, 0);
+  m.pad('buggy', 24, 88, 0, 0);
   m.pad('press', 25, 100, 0, 0);
   m.pad('hauler', 9, 85, 0, -T);
-  m.pad('scoot', 20, 84, 0, -T);
+  m.pad('scoot', 21, 84, 0, -T);
   m.pad('swan', 10, 108, 0, 0);
-  m.pad('softserve', 32, 90, 0, 0);
+  m.pad('softserve', 33, 89, 0, 0);
   m.pad('dragonfly', 6, 100, 0, -T);
-  m.pad('slab', 33, 98, 0, 0);
+  m.pad('slab', 33, 100, 0, 0);
   m.pad('skimmer', 24, 108, 0, 0);
   m.pad('swan', 58, 20, -1, T);
-  m.pad('bounce', 46, 56, -1, 0);
+  m.pad('bounce', 41, 56, -1, 0);
   m.pad('lights', 62, 70, -1, 0);
   m.pad('flak', 22, 21, -1, -T);
   room(m);
@@ -2228,7 +2228,7 @@ function marsh() {
   m.tower('Moth House', 104, 92);
   m.tower('Heron Radio', 68, 22);
   for (const t of m.towers) m.reserve(t.x, t.y, 4);
-  m.building(54, 54, 11, 8, {
+  m.building(50, 65, 11, 8, {
     style: 3,
     doors: 'es',
     inside: [
@@ -2238,11 +2238,11 @@ function marsh() {
     sign: 'FROG HOTEL',
   });
   m.building(16, 28, 9, 7, { style: 1, doors: 'es' });
-  m.building(32, 46, 8, 6, { style: 5, doors: 'nw' });
+  m.building(38, 38, 8, 6, { style: 5, doors: 'nw' });
   m.building(68, 114, 9, 6, { style: 0, doors: 'nw' });
   m.building(6, 98, 8, 6, { style: 2, doors: 'es' });
-  m.place('wreck', 56, 106, { force: true, rot: 0, v: 1 });
-  m.place('wreck', 74, 24, { force: true, rot: 0, v: 1 });
+  m.place('wreck', 56, 104, { force: true, offRoute: true, rot: 0, v: 1 });
+  m.place('wreck', 78, 23, { force: true, offRoute: true, rot: 0, v: 1 });
   m.nest(58, 66, 3.1);
   m.nest(34, 36, 0);
   m.nest(24, 46, 2);
@@ -2258,7 +2258,7 @@ function marsh() {
   m.pad('hauler', 22, 120, 0, 0);
   m.pad('softserve', 13, 121, 0, 0);
   m.pad('dragonfly', 7, 116, 0, -T);
-  m.pad('scoot', 27, 113, 0, 0);
+  m.pad('scoot', 24, 116, 0, 0);
   m.pad('swan', 50, 82, -1, -0.7);
   m.pad('skimmer', 46, 60, -1, 0);
   m.pad('lights', 43, 73, -1, 0);
@@ -2307,7 +2307,7 @@ export const MISSIONS = [
   op({
     name: 'Cold Open',
     time: '3:10',
-    brief: 'A Static patrol came ashore at Mango Beach and shut off the ice cream truck. Clear the beach.',
+    brief: 'A Static patrol came ashore at Mango Beach and cut the supply line. Clear the beach.',
     goals: ['Clear every Static trooper'],
     build(m) {
       m.blob(48, 92, 60, G.SHALLOW, { ry: 14 });
@@ -2378,7 +2378,7 @@ export const MISSIONS = [
       m.reserve(82, 24, 8);
       m.reserve(80, 76, 8);
       m.building(44, 80, 8, 7, { style: 3, doors: 'ne' });
-      m.building(58, 32, 8, 6, { style: 2, doors: 'sw' });
+      m.building(56, 27, 8, 6, { style: 2, doors: 'sw' });
       m.nest(74, 72, 3.1);
       m.nest(76, 30, 2.4);
       m.scatter('pine', 230, { gap: 1, on: [G.SNOW] });
@@ -2405,7 +2405,7 @@ export const MISSIONS = [
   op({
     name: 'Drive-Thru',
     time: '4:40',
-    brief: 'Somebody left the keys in a Coupe. Three dens, one long road, and sentries that do not take orders.',
+    brief: 'Somebody left the keys in a Scout 4×4. Three dens, one long road, and sentries that do not take orders.',
     goals: ['Destroy all three dens'],
     build(m) {
       m.road(
@@ -2442,7 +2442,7 @@ export const MISSIONS = [
         [102, 80],
       ])
         m.reserve(x, y, 8);
-      m.building(34, 26, 9, 7, { style: 1, doors: 'se', sign: 'EAT' });
+      m.building(34, 23, 9, 7, { style: 1, doors: 'se', sign: 'EAT' });
       m.building(66, 76, 9, 7, { style: 3, doors: 'nw', sign: 'GAS' });
       m.nest(56, 68, 3.1);
       m.nest(54, 28, 2.8);
@@ -2475,14 +2475,14 @@ export const MISSIONS = [
       [3, 96, 80, 'heavy', 'guard'],
     ],
     pads: [
-      ['buggy', 18, 100, 0, -0.8],
-      ['buggy', 84, 24, 1, 3.1],
+      ['buggy', 19, 101, 0, -0.8],
+      ['buggy', 84, 28, 1, 3.1],
     ],
   }),
   op({
     name: 'Lost Signal',
     time: '4:20',
-    brief: 'Four radio techs are hiding in the old town. Reach each one, then walk them back to the Tour Bus.',
+    brief: 'Four radio techs are hiding in the old town. Reach each one, then walk them back to the Troop Carrier.',
     goals: ['Bring at least three techs home'],
     build(m) {
       m.road(
@@ -2539,12 +2539,12 @@ export const MISSIONS = [
       m.scatter('barrel', 9, {});
       m.scatter('palm', 20, { gap: 1 });
       for (const [x, y] of [
-        [34, 48],
-        [68, 60],
-        [18, 34],
-        [50, 91],
+        [34, 43],
+        [63, 61],
+        [23, 34],
+        [50, 85],
       ])
-        m.place('wreck', x, y, { force: true });
+        m.place('wreck', x, y, { force: true, offRoute: true });
     },
     size: [96, 98],
     theme: 'city',
@@ -2641,9 +2641,17 @@ export const MISSIONS = [
     build(m) {
       for (let i = 0; i < 14; i++)
         m.blob(m.rng.range(6, 90), m.rng.range(6, 90), m.rng.range(3, 6), G.GRASS, { wobble: 0.5 });
+      // Ring road around the transmitter. Keep all four approaches open to the entrances.
       m.road(
         [
           [4, 48],
+          [28, 48],
+        ],
+        6,
+      );
+      m.road(
+        [
+          [68, 48],
           [92, 48],
         ],
         6,
@@ -2651,7 +2659,29 @@ export const MISSIONS = [
       m.road(
         [
           [48, 4],
+          [48, 32],
+        ],
+        6,
+      );
+      m.road(
+        [
+          [48, 64],
           [48, 92],
+        ],
+        6,
+      );
+      m.road(
+        [
+          [28, 48],
+          [28, 36],
+          [32, 32],
+          [64, 32],
+          [68, 36],
+          [68, 60],
+          [64, 64],
+          [32, 64],
+          [28, 60],
+          [28, 48],
         ],
         6,
       );
@@ -2675,10 +2705,10 @@ export const MISSIONS = [
       m.building(72, 10, 13, 10, { style: 5, solid: true, tall: 11 });
       m.building(10, 74, 12, 10, { style: 2, doors: 'ne' });
       m.building(74, 74, 12, 10, { style: 3, doors: 'nw' });
-      m.nest(48, 30, -1.57, 3);
-      m.nest(48, 66, 1.57, 3);
-      m.nest(27, 48, 3.14, 3);
-      m.nest(69, 48, 0, 3);
+      m.nest(39, 29, -1.57, 3);
+      m.nest(57, 67, 1.57, 3);
+      m.nest(25, 56, 3.14, 3);
+      m.nest(71, 40, 0, 3);
       m.scatter('wreck', 7, { on: [G.CONCRETE] });
       m.scatter('lamp', 16, { gap: 2 });
       m.scatter('crate', 12, {});
@@ -2697,8 +2727,8 @@ export const MISSIONS = [
     ],
     foes: [],
     pads: [
-      ['flak', 40, 66, 0, 1],
-      ['strutter', 58, 66, 0, 1],
+      ['flak', 40, 68, 0, 1],
+      ['strutter', 58, 68, 0, 1],
     ],
   }),
   op({
@@ -2749,7 +2779,7 @@ export const MISSIONS = [
       m.reserve(12, 108, 7);
       m.reserve(26, 26, 9);
       m.reserve(104, 22, 9);
-      m.building(28, 100, 8, 7, { style: 3, doors: 'nw' });
+      m.building(28, 101, 8, 7, { style: 3, doors: 'nw' });
       m.building(92, 82, 9, 8, { style: 2, doors: 'wn' });
       m.nest(34, 34, 0.8);
       m.nest(96, 28, 2.4);
@@ -2780,9 +2810,9 @@ export const MISSIONS = [
       [3, 88, 84, 'longshot', 'guard'],
     ],
     pads: [
-      ['slab', 22, 108, 0, -0.6],
-      ['slab', 70, 54, 1, 3],
-      ['strutter', 98, 36, 1, 2.4],
+      ['slab', 22, 109, 0, -0.6],
+      ['slab', 70, 59, 1, 3],
+      ['strutter', 99, 37, 1, 2.4],
       ['buggy', 38, 40, 1, 1.4],
     ],
   }),
@@ -2863,10 +2893,10 @@ export const MISSIONS = [
       [3, 98, 24, 'longshot', 'guard'],
     ],
     pads: [
-      ['slab', 24, 100, 0, -0.6],
+      ['slab', 27, 103, 0, -0.6],
       ['hauler', 10, 94, 0, -T],
       ['dragonfly', 30, 108, 0, -T],
-      ['strutter', 62, 50, 1, 2.4],
+      ['strutter', 60, 49, 1, 2.4],
       ['strutter', 84, 30, 1, 2.4],
     ],
   }),

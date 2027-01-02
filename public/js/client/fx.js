@@ -7,15 +7,15 @@ import { clamp, hyp, turnTo } from '../shared/util.js';
 
 const c = (h) => new Color(h),
   rnd = (a, b) => a + (b - a) * Math.random();
-const FIRE = ['#fff2c2', '#ffd35a', '#ff9a3d', '#ff5a5f', '#ff3d9a'].map(c),
-  SMOKE = ['#6a5580', '#806a94', '#54416c', '#9a86a8'].map(c),
-  ICE = ['#ffffff', '#ffd1e8', '#bdf6ff', '#ff8ac6'].map(c),
-  PARTY = ['#ff3d9a', '#39e6f2', '#ffb347', '#c6ff4a', '#fff2c2'].map(c),
+const FIRE = ['#fff2c2', '#ffd35a', '#ff9a3d', '#ff5a5f', '#db5131'].map(c),
+  SMOKE = ['#65675d', '#797e77', '#424a48', '#99a199'].map(c),
+  ICE = ['#ffffff', '#e2edf3', '#bdf6ff', '#ff9071'].map(c),
+  PARTY = ['#db5131', '#86bee2', '#ffb347', '#c6ff4a', '#fff2c2'].map(c),
   EARTH = {
     [G.GRASS]: ['#5d9d68', '#8a6248'],
     [G.SAND]: ['#eebf8c', '#d6a578'],
     [G.SNOW]: ['#ffffff', '#cfd4f5'],
-    [G.ROAD]: ['#5a4a6e', '#3c3458'],
+    [G.ROAD]: ['#565956', '#393e3d'],
     [G.DEEP]: ['#9fe8f2', '#ffffff'],
     [G.SHALLOW]: ['#9fe8f2', '#ffffff'],
     [G.BOARDS]: ['#a87457', '#7d5346'],
@@ -23,28 +23,28 @@ const FIRE = ['#fff2c2', '#ffd35a', '#ff9a3d', '#ff5a5f', '#ff3d9a'].map(c),
   };
 for (const k in EARTH) EARTH[k] = EARTH[k].map(c);
 const DEFAULT = ['#c98d6b', '#8f6a72'].map(c);
-const AQ = c('#7df6ff'),
-  PINK = c('#ff8ac6'),
+const BLUE_FX = c('#a3d8ff'),
+  RED_FX = c('#ff9071'),
   WHITE = c('#ffffff'),
   WARM = c('#ffe3a0'),
   GREEN = c('#c6ff4a');
 const DEBRIS = {
   palm: ['#3aa88a', '#a8714f'],
   pine: ['#2f7f86', '#ffffff'],
-  cactus: ['#4f9a78', '#ff3d9a'],
-  wall: ['#d8a9c4', '#8f7fae'],
-  window: ['#7df0ff', '#d8a9c4'],
+  cactus: ['#4f9a78', '#db5131'],
+  wall: ['#d5b67c', '#778e96'],
+  window: ['#b6d2db', '#d5b67c'],
   sandbag: ['#d8b98a', '#c9a877'],
   crate: ['#c78d62', '#a8714f'],
-  barrel: ['#d63b6f', '#ffb347'],
-  arcade: ['#39e6f2', '#5a2f8f'],
-  shelf: ['#ff3d9a', '#39e6f2'],
-  lamp: ['#1a1230', '#ffd9a0'],
-  umbrella: ['#ff3d9a', '#ffe9cf'],
-  wreck: ['#6a5570', '#3f3450'],
+  barrel: ['#b7503b', '#ffb347'],
+  arcade: ['#86bee2', '#424e46'],
+  shelf: ['#db5131', '#86bee2'],
+  lamp: ['#151e1a', '#ffd9a0'],
+  umbrella: ['#db5131', '#ffe9cf'],
+  wreck: ['#646962', '#363d39'],
   fence: ['#fff0dc', '#c9a877'],
-  shroom: ['#8a66e0', '#a6ffcf'],
-  tire: ['#231a33', '#ff3d9a'],
+  shroom: ['#617439', '#a6ffcf'],
+  tire: ['#181d1c', '#db5131'],
 };
 for (const k in DEBRIS) DEBRIS[k] = DEBRIS[k].map(c);
 
@@ -108,12 +108,12 @@ export class Fx {
           rnd(-1, 3),
           rnd(0.25, 0.5),
           rnd(0.1, 0.22),
-          AQ,
+          BLUE_FX,
           { g: 0, drag: 3 },
         );
       }
-      this.ring(x, y, R, AQ, 0.45);
-      st.flash(x, y, 1.5, '#7df6ff', 60);
+      this.ring(x, y, R, BLUE_FX, 0.45);
+      st.flash(x, y, 1.5, '#a3d8ff', 60);
       return;
     }
     if (!st.sees(x, y, 10)) {
@@ -160,7 +160,7 @@ export class Fx {
           { grow: 0.8 },
         );
       }
-      this.ring(x, y, R, w === 'scoop' ? AQ : WARM, 0.3);
+      this.ring(x, y, R, w === 'scoop' ? BLUE_FX : WARM, 0.3);
       shake(w === 'stomp' ? 0.4 : 0.1);
       return;
     }
@@ -222,7 +222,7 @@ export class Fx {
         s = rnd(2, R * 2);
       this.add('cube', x, y, 0.2, Math.cos(a) * s, Math.sin(a) * s, rnd(4, 11), rnd(0.5, 1.1), rnd(0.1, 0.3), E[i & 1]);
     }
-    this.ring(x, y, R * 1.05, party ? PINK : WARM, 0.28);
+    this.ring(x, y, R * 1.05, party ? RED_FX : WARM, 0.28);
     if ((!wet && R > 2 && w !== 'wreck') || (w === 'wreck' && !wet)) st.hole(x, y, Math.min(2.6, R * 0.5));
     st.flash(x, y, 1.6, party ? '#ff7ac8' : '#ffb060', R * 26);
     shake(R * 0.17);
@@ -256,8 +256,8 @@ export class Fx {
   }
   /** A trooper goes down: they break up into signal noise and leave the helmet. */
   fall(s, color, dx, dy) {
-    this.burst('cube', s.x, s.y, 0.9, this.low ? 8 : 18, [color, c('#2a1d3f'), PINK, AQ], 4.5, 0.8, 0.2, 6.5);
-    this.burst('spark', s.x, s.y, 1, 6, [WHITE, AQ, PINK], 6, 0.3, 0.12, 4);
+    this.burst('cube', s.x, s.y, 0.9, this.low ? 8 : 18, [color, c('#2d342c'), RED_FX, BLUE_FX], 4.5, 0.8, 0.2, 6.5);
+    this.burst('spark', s.x, s.y, 1, 6, [WHITE, BLUE_FX, RED_FX], 6, 0.3, 0.12, 4);
     if (this.v.map.groundAt(s.x, s.y) !== G.DEEP) {
       this.helmets.push({
         x: s.x,
@@ -297,7 +297,7 @@ export class Fx {
     }
     const z = air ? 1.2 : big || W.at > 2 ? 1.3 : 1.12;
     this.shots.set(id, { x, y, z, a, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, W, team, air, home, big });
-    this.add('spark', x, y, z, 0, 0, 0, 0.05, big ? 0.8 : 0.42, W.glow ? AQ : FIRE[1], { g: 0 });
+    this.add('spark', x, y, z, 0, 0, 0, 0.05, big ? 0.8 : 0.42, W.glow ? BLUE_FX : FIRE[1], { g: 0 });
     if (big)
       for (let i = 0; i < 4; i++)
         this.add('puff', x, y, z, -Math.cos(a) * rnd(1, 4), -Math.sin(a) * rnd(1, 4), rnd(0, 1), 0.6, 0.4, SMOKE[1]);
@@ -331,8 +331,8 @@ export class Fx {
     if (!s) return;
     this.shots.delete(id);
     if (x != null && !s.big) {
-      if (hit) this.burst('spark', x, y, s.z, 3, [PINK, WHITE], 4, 0.2, 0.1, 2);
-      else this.burst('cube', x, y, s.z, 4, [c('#c9b8d8'), c('#8f7fae')], 3, 0.35, 0.11, 3);
+      if (hit) this.burst('spark', x, y, s.z, 3, [RED_FX, WHITE], 4, 0.2, 0.1, 2);
+      else this.burst('cube', x, y, s.z, 4, [c('#c9b8d8'), c('#778e96')], 3, 0.35, 0.11, 3);
     }
   }
   sky(kind, x, y) {
@@ -400,7 +400,7 @@ export class Fx {
           k,
           k,
           s.W.id === 'emp'
-            ? AQ
+            ? BLUE_FX
             : s.W.id === 'smoke'
               ? WHITE
               : s.W.id === 'flare'
@@ -460,7 +460,7 @@ export class Fx {
       }
       const L = s.big ? 0.9 : s.W.glow ? 0.8 : clamp(hyp(s.vx, s.vy) * 0.022, 0.4, 2),
         th = s.big ? 0.24 : s.W.glow ? 0.2 : s.W.at > 2 ? 0.15 : 0.085,
-        col = s.W.glow ? (s.team ? AQ : PINK) : s.big ? WARM : this.v.tracer[s.team] || WARM;
+        col = s.W.glow ? (s.team ? BLUE_FX : RED_FX) : s.big ? WARM : this.v.tracer[s.team] || WARM;
       d.spark.put(s.x, s.z, s.y, s.a, L, th, th, col);
       if (s.big) {
         this.add('puff', s.x, s.y, s.z, 0, 0, 0.3, 0.5, 0.3, SMOKE[1], { grow: 0.5 });
@@ -506,9 +506,9 @@ export class Fx {
         (f.kind === 'piano' ? 6 : 5) * (0.7 + 0.3 * Math.sin(f.t * 16)),
         1,
         (f.kind === 'piano' ? 6 : 5) * (0.7 + 0.3 * Math.sin(f.t * 16)),
-        PINK,
+        RED_FX,
       );
     }
   }
 }
-export { AQ, PINK, WARM, WHITE, GREEN, SMOKE, FIRE };
+export { BLUE_FX, RED_FX, WARM, WHITE, GREEN, SMOKE, FIRE };

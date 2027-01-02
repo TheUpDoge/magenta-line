@@ -45,6 +45,10 @@ export const PROPS = {
 };
 export const PROP_IDS = Object.keys(PROPS);
 
+// A road, boardwalk or rail bed stays marked even inside a reserved base or vehicle pad.
+export const ROUTE = 4,
+  ENTRY = 8;
+
 export class GameMap {
   constructor({ id, name, w, h, theme, seed, sym = false, base = G.GRASS }) {
     Object.assign(this, { id, name, w, h, theme, seed, sym });
@@ -138,7 +142,7 @@ export class GameMap {
               this.clearCell(k);
               this.mesa[k] = 0;
               this.solid[k] = S.FREE;
-              this.keep[k] = 1;
+              this.keep[k] |= g === G.DEEP ? 1 : ROUTE;
             } else if (d <= width / 2 + 1.2) this.keep[k] ||= 2;
           }
       }
@@ -182,7 +186,7 @@ export class GameMap {
             this.clearCell(k);
             this.mesa[k] = 0;
             this.solid[k] = S.FREE;
-            this.keep[k] = 1;
+            this.keep[k] |= ROUTE;
             if (g === G.DEEP || g === G.SHALLOW) this.ground[k] = G.BRIDGE;
             else if (g !== G.ROAD && g !== G.CONCRETE && g !== G.BRIDGE && g !== G.BOARDS && g !== G.FLOOR)
               this.ground[k] = G.DIRT;
@@ -228,7 +232,7 @@ export class GameMap {
         for (let i = Math.floor(cx - r); i <= cx + r; i++) {
           if (this.inside(i, j) && hyp(i + 0.5 - cx, j + 0.5 - cy) <= r) {
             const k = j * this.w + i;
-            this.keep[k] = 1;
+            this.keep[k] |= 1;
             this.clearCell(k);
             if (this.mesa[k]) {
               this.mesa[k] = 0;
@@ -254,7 +258,7 @@ export class GameMap {
     }
     return true;
   }
-  put(type, x, y, { rot = 0, v = 0, force = false, hp } = {}) {
+  put(type, x, y, { rot = 0, v = 0, force = false, offRoute = false, hp } = {}) {
     const d = PROPS[type],
       turned = Math.abs(Math.round(rot / (Math.PI / 2))) % 2 === 1;
     const w = turned ? d.h || 1 : d.w || 1,
@@ -266,6 +270,7 @@ export class GameMap {
       for (let i = x0; i < x0 + w; i++) {
         if (!this.inside(i, j)) return -1;
         const k = j * this.w + i;
+        if (offRoute && this.keep[k] & (ROUTE | ENTRY)) return -1;
         if (this.solid[k] || (!force && this.keep[k]) || this.prop[k] >= 0) return -1;
         if (!force && (this.ground[k] === G.DEEP || this.ground[k] === G.SHALLOW)) return -1;
         cells.push(k);
@@ -315,6 +320,7 @@ export class GameMap {
     for (let t = -1.15; t <= 1.15; t += 0.3)
       this.place('sandbag', Math.floor(x + Math.cos(a + t) * r), Math.floor(y + Math.sin(a + t) * r), {
         force: true,
+        offRoute: true,
         rot: Math.round((a + t) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 2,
       });
   }
@@ -359,7 +365,7 @@ export class GameMap {
             this.mesa[k] = 0;
             this.solid[k] = solid ? S.FULL : S.FREE;
             this.ground[k] = solid ? G.CONCRETE : G.FLOOR;
-            this.keep[k] = 1;
+            this.keep[k] |= 1;
           }
       this.buildings.push(b);
       if (solid) return;
@@ -378,7 +384,24 @@ export class GameMap {
           const ex = i === bx || i === bx + w - 1,
             ey = j === by || j === by + h - 1;
           if (!ex && !ey) continue;
-          if (gap(i, j)) continue;
+          if (gap(i, j)) {
+            // Keep the two middle cells and the landing outside each door clear of scenery.
+            if (Math.abs(ex ? j + 0.5 - my : i + 0.5 - mx) < 1) {
+              const x = ex ? i + Math.sign(i - mx) : i;
+              const y = ey ? j + Math.sign(j - my) : j;
+              this.keep[this.idx(i, j)] |= ENTRY;
+              if (this.inside(x, y)) {
+                const k = this.idx(x, y);
+                this.keep[k] |= ENTRY;
+                if (this.mesa[k]) {
+                  this.mesa[k] = 0;
+                  this.solid[k] = S.FREE;
+                  this.ground[k] = G.DIRT;
+                }
+              }
+            }
+            continue;
+          }
           const n = ex ? j - by : i - bx,
             win = !(ex && ey) && n % 4 === 2;
           const id = this.put(win ? 'window' : 'wall', i, j, {
@@ -403,7 +426,7 @@ export class GameMap {
           this.clearCell(k);
           this.mesa[k] = 0;
           this.solid[k] = S.FULL;
-          this.keep[k] = 1;
+          this.keep[k] |= 1;
         }
       this.decor.push({ ...decor, x: cx, y: cy, ang: (decor.ang || 0) + (flip ? Math.PI : 0) });
     });

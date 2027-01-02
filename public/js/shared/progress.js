@@ -15,18 +15,18 @@ const climb = (xp, price, top) => {
   return { lv, into: need ? left : 0, need, part: need ? left / need : 1 };
 };
 const TITLES = [
-  [1, 'Bedroom Act'],
-  [3, 'Open Mic'],
-  [6, 'Garage Band'],
-  [9, 'Opening Act'],
-  [13, 'Club Night'],
-  [17, 'Local Radio'],
-  [21, 'Touring Act'],
-  [26, 'Top Forty'],
-  [31, 'Gold Record'],
-  [36, 'Platinum'],
-  [41, 'Headliner'],
-  [46, 'Stadium Act'],
+  [1, 'Recruit'],
+  [3, 'Trooper'],
+  [6, 'Corporal'],
+  [9, 'Sergeant'],
+  [13, 'Staff Sergeant'],
+  [17, 'First Sergeant'],
+  [21, 'Sergeant Major'],
+  [26, 'Lieutenant'],
+  [31, 'Captain'],
+  [36, 'Major'],
+  [41, 'Colonel'],
+  [46, 'Commander'],
   [50, 'Legend of the Coast'],
 ];
 export const titleOf = (lv) => TITLES.findLast(([n]) => lv >= n)?.[1] || TITLES[0][1];
@@ -57,18 +57,18 @@ export function allowed(c, kit, lo = {}) {
 
 const sum = (o, keys) => keys.reduce((a, k) => a + (o[k] || 0), 0);
 export const MEDALS = [
-  { id: 'first', name: 'First Pressing', blurb: 'Finish a battle', goal: 1, at: (c) => c.games },
-  { id: 'gold', name: 'Gold Disc', blurb: '100 takedowns by you or your squad', goal: 100, at: (c) => c.k + c.mk },
+  { id: 'first', name: 'First Tour', blurb: 'Finish a battle', goal: 1, at: (c) => c.games },
+  { id: 'gold', name: 'Bronze Chevron', blurb: '100 takedowns by you or your squad', goal: 100, at: (c) => c.k + c.mk },
   {
     id: 'platinum',
-    name: 'Platinum Disc',
+    name: 'Gold Chevron',
     blurb: '1,000 takedowns by you or your squad',
     goal: 1000,
     at: (c) => c.k + c.mk,
   },
   {
     id: 'streak',
-    name: 'Extended Mix',
+    name: 'Unbroken Line',
     blurb: '10 takedowns in a row without going down',
     goal: 10,
     at: (c) => c.best,
@@ -77,7 +77,7 @@ export const MEDALS = [
   { id: 'towers', name: 'Signal Keeper', blurb: 'Take 25 towers', goal: 25, at: (c) => c.n.capture || 0 },
   {
     id: 'onair',
-    name: 'Drive Time',
+    name: 'Relay Guard',
     blurb: 'Take or hold the tower on the air 20 times',
     goal: 20,
     at: (c) => c.n.onair || 0,
@@ -103,20 +103,20 @@ export const MEDALS = [
   { id: 'pit', name: 'Pit Crew', blurb: 'Repair 10,000 points of vehicle', goal: 10000, at: (c) => c.repair },
   {
     id: 'mixtape',
-    name: 'Mixtape',
+    name: 'All-Rounder',
     blurb: 'Play two minutes as every class',
     goal: KIT_IDS.length,
     at: (c) => KIT_IDS.filter((k) => (c.tk[k] || 0) >= 120).length,
   },
-  { id: 'wins', name: 'Encore, Encore', blurb: 'Win 25 battles', goal: 25, at: (c) => c.wins },
+  { id: 'wins', name: 'Victory Ribbon', blurb: 'Win 25 battles', goal: 25, at: (c) => c.wins },
   {
     id: 'stadium',
-    name: 'Stadium Tour',
+    name: 'Campaign Star',
     blurb: 'Finish 10 Full Spectrum battles',
     goal: 10,
     at: (c) => c.modes.spectrum?.[0] || 0,
   },
-  { id: 'ops', name: 'Open Air', blurb: 'Clear all eight operations', goal: 8, at: (c) => c.ops },
+  { id: 'ops', name: 'Coast Guard', blurb: 'Clear all eight operations', goal: 8, at: (c) => c.ops },
 ];
 
 export const blankCareer = () => ({

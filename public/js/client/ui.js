@@ -1,9 +1,9 @@
-// Menus, printed like the paper insert of a cassette: side A is the campaign, side B is the battles.
+// Field manual, campaign roster and service records.
 import { el, put, mmss } from './dom.js';
-import { KITS, KIT_IDS, MODES, SKILLS, RANKS, WEAPONS, VEHICLES, PERKS, PERK_IDS } from '../shared/defs.js';
+import { TEAMS, KITS, KIT_IDS, MODES, SKILLS, RANKS, WEAPONS, VEHICLES, PERKS, PERK_IDS } from '../shared/defs.js';
 import { MEDALS, OPENS, SLOTS, classLevel, itemOf, isOpen, perkOpen } from '../shared/progress.js';
 import { MISSIONS, MAP_NAMES, mapsFor, buildMap } from '../shared/maps.js';
-import { mapImage } from './mapart.js';
+import { mapPreview } from './mapart.js';
 import { kitPic, ridePic } from './portraits.js';
 import { LANGS } from './chatter.js';
 import { serverRooms, sharedRooms, lobby } from './session.js';
@@ -11,10 +11,9 @@ import { cleanName, SIZES } from '../shared/host.js';
 import { HATS } from './models.js';
 import { cleanMates } from './career.js';
 
-const PINK = '#ff5fae',
-  AQUA = '#2fd6ea',
+const FATIGUES = '#919b59',
   thumbs = {};
-const thumb = (id) => (thumbs[id] ||= mapImage(buildMap(id)).toDataURL());
+const thumb = (id) => (thumbs[id] ||= mapPreview(buildMap(id)).toDataURL());
 const VEH = [
   ['buggy', 'Quick and thin-skinned. Whoever rides shotgun gets the gun.'],
   ['hauler', 'Carries six, and your side can come back in at it. Feeds towers in Long Wave.'],
@@ -23,16 +22,19 @@ const VEH = [
   ['skimmer', 'A hovercraft. Water, road and beach are all the same to it.'],
   ['dragonfly', 'Chain gun and rockets from above. Flak nests exist because of it.'],
   ['scoot', 'Two seats and no doors. The fastest way to somewhere you should not be.'],
-  ['woofer', 'Artillery made from a sound system. Shells land where you point, a long way off, but never close by.'],
+  ['woofer', 'A mobile mortar. Shells land where you point, a long way off, but never close by.'],
   [
     'blimp',
     'Eight seats and two gunners. Your side can jump out of it, which makes it everyone\u2019s favourite target.',
   ],
-  ['bounce', 'A lowrider that jumps. Clear a wall, a trench or a trooper, then come down on whatever is there.'],
-  ['softserve', 'An ice cream van. Friends around it get patched up and restocked. The scoops slow people down.'],
-  ['lights', 'Laser rack and mirror ball. Every enemy near it shows up on your side\u2019s map.'],
-  ['press', 'A road roller. Shells bounce off the drum and walls lie down for it. The back is soft.'],
-  ['swan', 'Quick on the water, a waddle on land. Its honk throws people off their feet.'],
+  [
+    'bounce',
+    'A scout buggy with jump suspension. Clear a wall, a trench or a trooper, then come down on whatever is there.',
+  ],
+  ['softserve', 'Repairs vehicles, heals troops and restocks nearby allies. Foam slows enemies.'],
+  ['lights', 'Laser rack and rotating radar array. Every enemy near it shows up on your side\u2019s map.'],
+  ['press', 'An armoured roller. Shells bounce off the drum and walls lie down for it. The back is soft.'],
+  ['swan', 'Quick on the water, slow on land. Its sonic horn throws people off their feet.'],
   ['skywriter', 'A biplane that cannot stop. Drops paint bombs and writes smoke across the sky.'],
   ['tram', 'Runs on rails, carries eight and cannot be shoved. Your side can come back in at it.'],
 ];
@@ -111,16 +113,6 @@ export class UI {
   dock(label, fn, note) {
     return el('div.dock', {}, this.btn(label, fn, '.go', { 'data-first': true }), el('span', {}, note));
   }
-  spine() {
-    return el(
-      'div.spine',
-      { 'aria-hidden': 'true' },
-      el('b', {}, 'Magenta Line'),
-      el('span', {}, 'Luz 88.5 FM'),
-      el('i'),
-    );
-  }
-
   title() {
     const c = this.app.campaign.s,
       row = (n, t, sub, fn, first) =>
@@ -141,18 +133,12 @@ export class UI {
         );
     put(
       this.card,
-      this.spine(),
       el(
         'div.face',
         {},
-        el(
-          'div.logo',
-          {},
-          el('h1', {}, el('span', {}, 'Magenta'), ' ', el('span.l2', {}, 'Line')),
-          el('div.stripes', {}, el('i'), el('i'), el('i'), el('i')),
-        ),
-        el('p.lede', {}, 'Squads, vehicles and radio towers on a coast that never quite gets dark.'),
-        el('div.side-h', {}, el('b', {}, 'Side A'), el('span', {}, 'Your squad')),
+        el('div.logo', {}, el('h1', {}, 'Magenta ', el('span', {}, 'Line'))),
+        el('div.edition', {}, el('b', {}, 'Coastal Command'), el('span', {}, 'Field manual  /  ML–88')),
+        el('div.side-h', {}, 'Campaign'),
         row(
           'A1',
           'Operations',
@@ -160,10 +146,10 @@ export class UI {
           () => this.open('ops'),
           true,
         ),
-        el('div.side-h', {}, el('b', {}, 'Side B'), el('span', {}, 'Two sides, bots included')),
+        el('div.side-h', {}, 'Combat'),
         row('B1', 'Battle', 'Up to 64 a side', () => this.open('battle')),
         row('B2', 'Play online', 'With friends', () => this.open('online')),
-        el('div.side-h', {}, el('b', {}, 'Side C'), el('span', {}, 'You')),
+        el('div.side-h', {}, 'Personnel'),
         row('C1', 'Class and loadout', KITS[this.app.settings.kit].name, () => this.open('loadout')),
         row('C2', 'Career', `Level ${this.app.career.level.lv}`, () => this.open('career')),
         el(
@@ -211,7 +197,7 @@ export class UI {
                   },
                 },
                 el('span.no', {}, `A${i + 1}`),
-                el('b', {}, open ? q.name : 'Not recorded yet'),
+                el('b', {}, open ? q.name : 'Classified'),
                 el('small', {}, s.done.includes(i) ? 'cleared' : q.time),
               ),
             );
@@ -263,7 +249,7 @@ export class UI {
                       this.ops();
                     },
                   },
-                  el('img', { src: kitPic(this.app.stage, q.kit, at >= 0 ? PINK : '#b9a9cf'), alt: '' }),
+                  el('img', { src: kitPic(this.app.stage, q.kit, at >= 0 ? FATIGUES : '#b0afa1'), alt: '' }),
                   el('b', {}, q.name),
                   el('small', {}, `${RANKS[q.rank]}${q.kills ? `, ${q.kills} kills` : ''}`),
                 ),
@@ -298,16 +284,16 @@ export class UI {
           ),
           s.lost.length
             ? el(
-                'div.shelf',
+                'div.memorial',
                 {},
-                el('h3', {}, `Off the air: ${s.lost.length}`),
+                el('h3', {}, `Roll of honour · ${s.lost.length}`),
                 el(
-                  'div.tapes',
+                  'div.tags',
                   {},
                   s.lost
                     .slice(0, 24)
                     .map((q) =>
-                      el('span.tape', { title: `${RANKS[q.rank]}, lost in ${MISSIONS[q.mission]?.name}` }, q.name),
+                      el('span.tag', { title: `${RANKS[q.rank]}, lost in ${MISSIONS[q.mission]?.name}` }, q.name),
                     ),
                 ),
               )
@@ -400,7 +386,7 @@ export class UI {
                 {},
                 maps.map((id) => this.mapBtn(id, MAP_NAMES[id], b.map === id, () => up('map', id))),
               ),
-          ops ? null : this.seg('Your side', ['Flamingo', 'Tide'], b.team, (i) => up('team', i)),
+          ops ? null : this.seg('Your side', ['■ Flamingo · Red', '◆ Tide · Blue'], b.team, (i) => up('team', i)),
           ops
             ? null
             : big
@@ -460,7 +446,7 @@ export class UI {
               else e.currentTarget.parentNode.replaceWith(this.kits());
             },
           },
-          el('img', { src: kitPic(A.stage, k, PINK, A.loadout(k).lo.gun, S.style), alt: '' }),
+          el('img', { src: kitPic(A.stage, k, FATIGUES, A.loadout(k).lo.gun, S.style), alt: '' }),
           el('b', {}, KITS[k].name),
           el('small', {}, `Level ${classLevel(A.career.c.cx[k]).lv}`),
         ),
@@ -623,7 +609,7 @@ export class UI {
             {},
             l.need
               ? `${n0(l.into)} of ${n0(l.need)} XP to level ${l.lv + 1}. ${n0(c.xp)} earned so far.`
-              : `Top of the bill with ${n0(c.xp)} XP.`,
+              : `Maximum rank with ${n0(c.xp)} XP.`,
           ),
         ),
       ),
@@ -662,7 +648,7 @@ export class UI {
                   this.open('loadout', () => this.open('career'));
                 },
               },
-              el('img', { src: kitPic(A.stage, k, PINK, A.loadout(k).lo.gun, A.settings.style), alt: '' }),
+              el('img', { src: kitPic(A.stage, k, FATIGUES, A.loadout(k).lo.gun, A.settings.style), alt: '' }),
               el('b', {}, KITS[k].name),
               el('span', {}, `Level ${q.lv}`),
               this.meter(q.part, `${Math.round(q.part * 100)}% of the way to the next level`),
@@ -816,7 +802,7 @@ export class UI {
               el(
                 'div.cls',
                 {},
-                el('img', { src: kitPic(A.stage, q.kit, PINK), alt: '' }),
+                el('img', { src: kitPic(A.stage, q.kit, FATIGUES), alt: '' }),
                 el('b', {}, KITS[q.kit].name),
                 el('span', {}, q.lv > q.was ? `Up to level ${q.lv}` : `Level ${q.lv}`),
                 this.meter(q.part, `${Math.round(q.part * 100)}% of the way to the next level`),
@@ -1202,14 +1188,11 @@ export class UI {
             {},
             'Seven towers and up to 64 troopers a side. Holding more of them drains the other side. The tower with the gold rings is on the air and counts for three, and every couple of minutes it moves.',
           ),
-          el('h3', {}, 'Rides'),
-          VEH.map(([k, t]) =>
-            el(
-              'div.ride',
-              {},
-              el('img', { src: ridePic(this.app.stage, k, AQUA), alt: '' }),
-              el('div', {}, el('b', {}, VEHICLES[k].name), el('p', {}, t)),
-            ),
+          el('h3', {}, 'Reading the map'),
+          el(
+            'p',
+            {},
+            'A red square marks the Flamingo start and a blue diamond marks the Tide start on the briefing map. Look for pale notches on the map and painted arrows on the ground to find open doorways.',
           ),
           el('h3', {}, 'Things to know'),
           el(
@@ -1227,6 +1210,25 @@ export class UI {
               'Scrap buys sandbags, a dugout, a field gun or a boombox beacon your squad can come back in at.',
             ),
             el('li', {}, 'Party crates fall mid-match. What is inside is loud and works once or twice.'),
+          ),
+        ),
+      ),
+      el('h3', {}, 'Motor pool'),
+      el(
+        'div.motor-pool',
+        {},
+        VEH.map(([k, t]) =>
+          el(
+            'div.ride',
+            {},
+            el('img', { src: ridePic(this.app.stage, k, '#879ba3'), alt: '' }),
+            el(
+              'div',
+              {},
+              el('b', {}, VEHICLES[k].name),
+              el('div.ride-spec', {}, VEHICLES[k].seats + ' seats · ' + VEHICLES[k].hp + ' HP'),
+              el('p', {}, t),
+            ),
           ),
         ),
       ),
@@ -1299,7 +1301,7 @@ export class UI {
       return el(
         'table.t' + t,
         {},
-        el('caption', {}, t ? 'Cyan Tide' : 'Flamingo Brigade'),
+        el('caption', {}, TEAMS[t].name),
         el(
           'thead',
           {},
@@ -1350,9 +1352,9 @@ export class UI {
                   {},
                   el('h3', {}, 'Did not come back'),
                   el(
-                    'div.tapes',
+                    'div.tags',
                     {},
-                    extra.lost.map((m) => el('span.tape', {}, m.name)),
+                    extra.lost.map((m) => el('span.tag', {}, m.name)),
                   ),
                 )
               : won

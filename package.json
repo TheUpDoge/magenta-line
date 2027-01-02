@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Magenta Line: a retrowave squad shooter for the browser, with 64 v 64 battles and bots.",
+  "description": "Magenta Line: a military-adventure squad shooter for the browser, with 64 v 64 battles and bots.",
   "keywords": [
     "game",
     "browser-game",
@@ -12,7 +12,7 @@
     "multiplayer",
     "threejs",
     "websocket",
-    "retrowave"
+    "squad-shooter"
   ],
   "homepage": "https://github.com/TheUpDoge/magenta-line#readme",
   "bugs": "https://github.com/TheUpDoge/magenta-line/issues",

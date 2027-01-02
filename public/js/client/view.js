@@ -5,11 +5,11 @@ import { buildMap } from '../shared/maps.js';
 import { fitMap } from '../shared/modes.js';
 import { unpack, F } from '../shared/protocol.js';
 import { moveSoldier, moveVehicle } from '../shared/move.js';
-import { DT, WEAPONS, WEAPON_IDS, KITS, VEHICLES, VEHICLE_IDS } from '../shared/defs.js';
+import { TEAMS, DT, WEAPONS, WEAPON_IDS, KITS, VEHICLES, VEHICLE_IDS } from '../shared/defs.js';
 import { G } from '../shared/map.js';
 import { lerp, hyp, angDiff, clamp } from '../shared/util.js';
 import { GUN_LOOK } from './models.js';
-import { Fx, AQ, PINK, WARM, WHITE, SMOKE, FIRE, GREEN } from './fx.js';
+import { Fx, BLUE_FX, RED_FX, WARM, WHITE, SMOKE, FIRE, GREEN } from './fx.js';
 
 const lerpA = (a, b, t) => a + angDiff(a, b) * t,
   col = (h) => new Color(h);
@@ -62,8 +62,8 @@ export class View {
     const ops = m.opts.mode === 'ops';
     this.map = buildMap(m.opts.map);
     fitMap(this.map, m.opts.mode);
-    this.colors = ops ? ['#ff5fae', '#c3ccd6'] : ['#ff5fae', '#2fd6ea'];
-    this.tracer = ops ? [col('#ff9ad0'), col('#c6ff4a')] : [col('#ff9ad0'), col('#8ff4ff')];
+    this.colors = ops ? [TEAMS[0].color, '#c3ccd6'] : TEAMS.map((t) => t.color);
+    this.tracer = ops ? [col('#ff9a74'), col('#c6ff4a')] : [col('#ff9a74'), col('#a3d8ff')];
     this.stage.load(this.map, this.colors);
     this.stage.onRoof = (b) => {
       this.fx.burst('cube', b.x + b.w / 2, b.y + b.h / 2, 2.4, 40, [col('#d8a9c4'), col('#8f7fae')], 6, 1.1, 0.45, 3);
@@ -385,9 +385,9 @@ export class View {
         break;
       case 's':
         A.at(e[1], e[2], e[3], 0.8);
-        if (e[1] === 'jet') fx.burst('spark', e[2], e[3], 0.4, 14, [AQ, WHITE], 4, 0.4, 0.2, 1);
+        if (e[1] === 'jet') fx.burst('spark', e[2], e[3], 0.4, 14, [BLUE_FX, WHITE], 4, 0.4, 0.2, 1);
         if (e[1] === 'hop') fx.burst('puff', e[2], e[3], 0.3, 6, SMOKE, 4, 0.5, 0.5, 1);
-        if (e[1] === 'scan') fx.ring(e[2], e[3], 24, AQ, 1);
+        if (e[1] === 'scan') fx.ring(e[2], e[3], 24, BLUE_FX, 1);
         if (e[1] === 'den') fx.burst('spark', e[2], e[3], 0.8, 8, [GREEN], 3, 0.3, 0.14, 3);
         break;
       case 'honk': {
@@ -397,10 +397,10 @@ export class View {
             x + Math.cos(a) * i * 2.4,
             y + Math.sin(a) * i * 2.4,
             1 + i * 0.7,
-            i % 2 ? WHITE : AQ,
+            i % 2 ? WHITE : BLUE_FX,
             0.2 + i * 0.09,
           );
-        fx.burst('cube', x + Math.cos(a) * 2, y + Math.sin(a) * 2, 1.6, 10, [WHITE, col('#ffd1e8')], 6, 0.9, 0.2, 5);
+        fx.burst('cube', x + Math.cos(a) * 2, y + Math.sin(a) * 2, 1.6, 10, [WHITE, col('#ffefcd')], 6, 0.9, 0.2, 5);
         A.at('honk', x, y, 1.2);
         break;
       }
@@ -411,7 +411,7 @@ export class View {
           e[2] + (Math.random() - 0.5) * 2,
           1,
           3,
-          [WARM, AQ],
+          [WARM, BLUE_FX],
           3,
           0.3,
           0.1,
@@ -568,8 +568,8 @@ export class View {
         if (o.f & F.CARRY) st.d.d_tape.put(o.x, 3 + o.h, o.y, t * 2, 0.7, 0.7, 0.7, st.team[1 - o.team]);
         if (o.f & F.BURN && Math.random() < 0.5)
           fx.add('spark', o.x, o.y, 1, 0, 0, 2, 0.35, 0.28, FIRE[(Math.random() * 5) | 0], { g: -3 });
-        if (o.f & F.JET) fx.add('spark', o.x, o.y, o.h, 0, 0, -3, 0.25, 0.25, AQ, { g: 0 });
-        if (o.f & F.STUN && Math.random() < 0.3) fx.add('spark', o.x, o.y, 1.7, 0, 0, 1, 0.25, 0.12, AQ, { g: 0 });
+        if (o.f & F.JET) fx.add('spark', o.x, o.y, o.h, 0, 0, -3, 0.25, 0.25, BLUE_FX, { g: 0 });
+        if (o.f & F.STUN && Math.random() < 0.3) fx.add('spark', o.x, o.y, 1.7, 0, 0, 1, 0.25, 0.12, BLUE_FX, { g: 0 });
         if (o.swim && o.moving && Math.random() < 0.3) fx.add('puff', o.x, o.y, 0, 0, 0, 0.4, 0.4, 0.22, WHITE);
         if (this.squad.has(o.id)) {
           const lead = o.id === this.me.l,
@@ -600,7 +600,7 @@ export class View {
               0,
               0.55,
               0.2,
-              o.team ? AQ : PINK,
+              o.team ? BLUE_FX : RED_FX,
               { g: 0 },
             );
         if (o.crewed && o.team === this.team && D.aura && hyp(o.x - this.eye.x, o.y - this.eye.y) < 18)
@@ -617,7 +617,7 @@ export class View {
           }
           if (o.team === this.team) {
             const r = D.scan * ((t * 0.5) % 1);
-            st.rings.put(o.x, 0.07, o.y, 0, r, 1, r, AQ);
+            st.rings.put(o.x, 0.07, o.y, 0, r, 1, r, BLUE_FX);
           }
         }
         if (o.hp < 0.45 && Math.random() < (o.hp < 0.22 ? 0.6 : 0.22)) {
@@ -625,10 +625,10 @@ export class View {
           if (o.hp < 0.22) fx.add('spark', o.x, o.y, 1.4 + o.h, 0, 0, 2, 0.35, 0.35, FIRE[2], { g: -2 });
         }
         if (o.stun && Math.random() < 0.4)
-          fx.add('spark', o.x + Math.random() * 2 - 1, o.y + Math.random() * 2 - 1, 1.6, 0, 0, 2, 0.3, 0.15, AQ, {
+          fx.add('spark', o.x + Math.random() * 2 - 1, o.y + Math.random() * 2 - 1, 1.6, 0, 0, 2, 0.3, 0.15, BLUE_FX, {
             g: 0,
           });
-        if (o.cargo && this.ents.has(o.cargo)) st.d.spark.put(o.x, o.h - 1, o.y, 0, 0.06, 2.4, 0.06, AQ);
+        if (o.cargo && this.ents.has(o.cargo)) st.d.spark.put(o.x, o.h - 1, o.y, 0, 0.06, 2.4, 0.06, BLUE_FX);
         if (sp > 5 && o.alt < 0.2 && Math.random() < 0.35)
           fx.add(
             'puff',
@@ -719,7 +719,7 @@ export class View {
           });
         else if (o.type === 'scan') {
           const r = 24 * ((t * 0.6) % 1);
-          st.rings.put(o.x, 0.07, o.y, 0, r, 1, r, AQ);
+          st.rings.put(o.x, 0.07, o.y, 0, r, 1, r, BLUE_FX);
         }
       }
     }
@@ -799,7 +799,7 @@ export class View {
         }
   }
 }
-const SPOTS = ['#ff3d9a', '#39e6f2', '#ffd35a', '#c6ff4a'].map(col),
+const SPOTS = ['#ec683f', '#8fc6ea', '#ffd35a', '#c6ff4a'].map(col),
   STATIC = col('#8f7fd0'),
   MINT = col('#b8f5d2');
 const SMOKE_L = ['#d9c9ea', '#c3b0da', '#efe2f5'].map(col);

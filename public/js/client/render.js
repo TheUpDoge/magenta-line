@@ -14,6 +14,7 @@ import {
   THEMES,
   GUN_LOOK,
 } from './models.js';
+import { doorways } from './mapart.js';
 import { G, S, PROPS } from '../shared/map.js';
 import { VEHICLES, DEPLOYS, WEAPONS } from '../shared/defs.js';
 import { F } from '../shared/protocol.js';
@@ -179,10 +180,10 @@ export class Stage {
         vec2 uv = vUv + off; vec2 p = floor(uv * res), c = (p + 0.5) / res, s = 1.0 / res;
         vec3 k = texture2D(tc, c).rgb; float d = texture2D(td, c).r;
         float e = 0.0; e = max(e, texture2D(td, c + vec2(s.x, 0.)).r - d); e = max(e, texture2D(td, c - vec2(s.x, 0.)).r - d); e = max(e, texture2D(td, c + vec2(0., s.y)).r - d); e = max(e, texture2D(td, c - vec2(0., s.y)).r - d);
-        float ol = smoothstep(0.42, 0.75, e * range); k = mix(k, min(k * 0.32, vec3(0.5)) + edge * 0.05, ol * 0.8);
-        k += texture2D(tb, uv).rgb * 0.85;
+        float ol = smoothstep(0.42, 0.75, e * range); k = mix(k, min(k * 0.19, vec3(0.5)) + edge * 0.05, ol * 0.92);
+        k += texture2D(tb, uv).rgb * 0.32;
         k = k * (1.0 + k * 0.12) / (1.0 + k * 0.42); k = pow(max(k, 0.0), vec3(1.0 / 2.2));
-        float g = dot(k, vec3(0.3, 0.59, 0.11)); k = mix(vec3(g), k, 1.18); k = mix(k, vec3(g) * vec3(0.95, 0.8, 1.05), mono);
+        float g = dot(k, vec3(0.3, 0.59, 0.11)); k = mix(vec3(g), k, 1.04); k = mix(k, vec3(g) * vec3(1.02, 0.99, 0.87), mono);
         k = floor(k * 26.0 + 0.5 + bayer(p) * 0.9) / 26.0;
         vec2 v = vUv - 0.5; float vig = dot(v, v); k *= 1.0 - vig * 0.42; k = mix(k, vec3(1.0, 0.16, 0.36), hurt * smoothstep(0.1, 0.5, vig));
         k *= 1.0 - scan * 0.13 * step(0.5, fract(uv.y * res.y)); gl_FragColor = vec4(k, 1.0);
@@ -197,7 +198,7 @@ export class Stage {
         scan: { value: 0 },
         hurt: { value: 0 },
         mono: { value: 0 },
-        edge: { value: col('#6a2bd0') },
+        edge: { value: col('#151e1a') },
       },
     );
     this.mat = toyMaterial();
@@ -362,11 +363,11 @@ export class Stage {
     pal[G.CONCRETE] = th.conc;
     pal[G.DIRT] = th.dirt;
     pal[G.SHALLOW] = [th.sand[1], th.sand[0]];
-    pal[G.DEEP] = ['#2a2560', '#251f55'];
+    pal[G.DEEP] = ['#254253', '#233744'];
     pal[G.BRIDGE] = ['#a8745c', '#96654f', '#b58068'];
     pal[G.SNOW] = ['#eef0ff', '#e2e6fb', '#f8f8ff'];
     pal[G.ICE] = ['#a9d8f4', '#98cbec', '#c2e6fa'];
-    pal[G.FLOOR] = ['#f2c6cf', '#fff0e6'];
+    pal[G.FLOOR] = ['#c4b28c', '#e4d6ad'];
     pal[G.BOARDS] = ['#b98264', '#a87457', '#c79070'];
     pal[G.ROCK] = [th.rock2, th.rock];
     const P = pal.map((l) => l.map(rgb)),
@@ -462,7 +463,7 @@ export class Stage {
         px[y * W + x] = c;
       }
     cx.putImageData(im, 0, 0);
-    cx.strokeStyle = th.name === 'snow' ? '#c9c2ea' : '#ffdf9a';
+    cx.strokeStyle = th.name === 'snow' ? '#b9ccd5' : '#ffdf9a';
     cx.lineWidth = 2;
     cx.setLineDash([14, 14]);
     for (const r of map.roads) {
@@ -486,7 +487,7 @@ export class Stage {
       cx.strokeStyle = th.rock2 + '99';
       cx.lineWidth = 2.6 * U;
       path(0);
-      cx.strokeStyle = '#4a3348';
+      cx.strokeStyle = '#493a2f';
       cx.lineWidth = 0.28 * U;
       for (let s = 0.4; s < r.len; s += 0.8) {
         const q = map.railAt(r, s),
@@ -497,7 +498,7 @@ export class Stage {
         cx.lineTo((q.x + c) * U, (q.y + n) * U);
         cx.stroke();
       }
-      cx.strokeStyle = '#e6def8';
+      cx.strokeStyle = '#ddd8c9';
       cx.lineWidth = 2;
       path(0.72);
       path(-0.72);
@@ -508,16 +509,33 @@ export class Stage {
           k = g.w / n;
         for (let i = 0; i < n; i++)
           for (let j = 0; j < 3; j++) {
-            cx.fillStyle = (i + j) & 1 ? '#fff6ea' : '#1a1230';
+            cx.fillStyle = (i + j) & 1 ? '#fff6ea' : '#151e1a';
             cx.fillRect((g.x + (j - 1.5) * k) * U, (g.y - g.w / 2 + i * k) * U, k * U, k * U);
           }
       }
+    // A small painted chevron points through each doorway. Bake it into the terrain once.
+    for (const { x, y, dx, dy } of doorways(map)) {
+      cx.save();
+      cx.translate(x * U, y * U);
+      cx.rotate(Math.atan2(dy, dx));
+      cx.beginPath();
+      cx.moveTo(0.95 * U, -0.75 * U);
+      cx.lineTo(0.4 * U, 0);
+      cx.lineTo(0.95 * U, 0.75 * U);
+      cx.strokeStyle = '#263027';
+      cx.lineWidth = 0.5 * U;
+      cx.stroke();
+      cx.strokeStyle = '#ffe4a3';
+      cx.lineWidth = 0.24 * U;
+      cx.stroke();
+      cx.restore();
+    }
     cx.globalCompositeOperation = 'lighter';
     for (const p of map.props)
       if (!p.gone && (p.t === 'lamp' || p.t === 'arcade')) {
         const R = p.t === 'lamp' ? 34 : 18,
           gr = cx.createRadialGradient(p.x * U, p.y * U, 0, p.x * U, p.y * U, R);
-        gr.addColorStop(0, p.t === 'lamp' ? th.lamp + '88' : '#39e6f266');
+        gr.addColorStop(0, p.t === 'lamp' ? th.lamp + '88' : '#9cbcb566');
         gr.addColorStop(1, '#00000000');
         cx.fillStyle = gr;
         cx.fillRect(p.x * U - R, p.y * U - R, R * 2, R * 2);
@@ -682,18 +700,17 @@ export class Stage {
     water.rotation.x = -Math.PI / 2;
     water.position.set(w / 2, -0.24, h / 2);
     scene.add(water);
-    // Past the edge of the map there is only signal: a neon grid.
+    // A fixed survey grid marks the ground outside the map.
     this.gridM = new T.ShaderMaterial({
       uniforms: {
         c: { value: col(th.grid) },
         b: { value: col(th.back) },
         s: { value: new T.Vector2(w, h) },
-        t: { value: 0 },
       },
       vertexShader:
         'varying vec2 p; void main(){ p = (modelMatrix * vec4(position, 1.0)).xz; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
       fragmentShader:
-        'uniform vec3 c, b; uniform vec2 s; uniform float t; varying vec2 p; void main(){ vec2 g = abs(fract(p / 4.0) - 0.5); float l = smoothstep(0.47, 0.5, max(g.x, g.y)); vec2 o = max(-p, p - s); float d = max(o.x, o.y); float f = exp(-max(d, 0.) * 0.035); gl_FragColor = vec4(b * 0.6 + c * l * f * (0.75 + 0.25 * sin(d * 0.6 - t * 2.)), 1.0); }',
+        'uniform vec3 c, b; uniform vec2 s; varying vec2 p; void main(){ vec2 g = abs(fract(p / 4.0) - 0.5); float l = smoothstep(0.47, 0.5, max(g.x, g.y)); vec2 o = max(-p, p - s); float d = max(o.x, o.y); float f = exp(-max(d, 0.) * 0.035); gl_FragColor = vec4(b * 0.6 + c * l * f * 0.32, 1.0); }',
     });
     if (!isSea) {
       const g = new T.Mesh(new T.PlaneGeometry(w + 160, h + 160), this.gridM);
@@ -702,10 +719,10 @@ export class Stage {
       scene.add(g);
     }
     const rim = build([
-      ['box', w, 0.12, 0.12, w / 2, 0.08, 0.5, th.grid, { g: 1.6 }],
-      ['box', w, 0.12, 0.12, w / 2, 0.08, h - 0.5, th.grid, { g: 1.6 }],
-      ['box', 0.12, 0.12, h, 0.5, 0.08, h / 2, th.grid, { g: 1.6 }],
-      ['box', 0.12, 0.12, h, w - 0.5, 0.08, h / 2, th.grid, { g: 1.6 }],
+      ['box', w, 0.12, 0.12, w / 2, 0.08, 0.5, th.grid, { g: 0.45 }],
+      ['box', w, 0.12, 0.12, w / 2, 0.08, h - 0.5, th.grid, { g: 0.45 }],
+      ['box', 0.12, 0.12, h, 0.5, 0.08, h / 2, th.grid, { g: 0.45 }],
+      ['box', 0.12, 0.12, h, w - 0.5, 0.08, h / 2, th.grid, { g: 0.45 }],
     ]);
     scene.add(new T.Mesh(rim, this.mat));
   }
@@ -783,7 +800,7 @@ export class Stage {
       .map((d) => {
         const parts = [],
           R = 6.5,
-          cs = ['#ff3d9a', '#39e6f2', '#ffb347', '#c6ff4a'];
+          cs = ['#e57634', '#9cbcb5', '#ffb347', '#c6ff4a'];
         for (let i = 0; i < 24; i++) {
           const a = (i / 24) * 6.283;
           parts.push([
@@ -801,7 +818,7 @@ export class Stage {
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * 6.283;
           parts.push(
-            ['box', R, 0.1, 0.1, (Math.cos(a) * R) / 2, (Math.sin(a) * R) / 2, 0, '#cfc8ee', { rz: a }],
+            ['box', R, 0.1, 0.1, (Math.cos(a) * R) / 2, (Math.sin(a) * R) / 2, 0, '#d7d7cc', { rz: a }],
             ['ball', 1.1, 1.1, 0.9, Math.cos(a) * R, Math.sin(a) * R, 0.1, cs[i % 4], { g: 0.4 }],
           );
         }
@@ -811,8 +828,8 @@ export class Stage {
         scene.add(m);
         const legs = new T.Mesh(
           build([
-            ['box', 0.3, 8, 0.3, -1.8, 3.8, -0.6, '#8d86a8', { rz: -0.24 }],
-            ['box', 0.3, 8, 0.3, 1.8, 3.8, -0.6, '#8d86a8', { rz: 0.24 }],
+            ['box', 0.3, 8, 0.3, -1.8, 3.8, -0.6, '#839499', { rz: -0.24 }],
+            ['box', 0.3, 8, 0.3, 1.8, 3.8, -0.6, '#839499', { rz: 0.24 }],
           ]),
           this.mat,
         );
@@ -894,7 +911,7 @@ export class Stage {
       dark = '#' + col(tint).multiplyScalar(0.55).getHexString(),
       mid = '#' + col(tint).multiplyScalar(0.8).getHexString(),
       rng = this.rng,
-      neon = [th.grid, '#39e6f2', '#ffb347', '#ff3d9a'][b.style % 4],
+      fascia = [th.grid, '#9cbcb5', '#ffb347', '#e57634'][b.style % 4],
       parts = [];
     let top;
     if (b.solid) {
@@ -903,7 +920,7 @@ export class Stage {
         ['box', b.w, H, b.h, 0, H / 2, 0, tint],
         ['box', b.w + 0.3, 0.3, b.h + 0.3, 0, H, 0, th.trim],
         ['box', b.w - 0.6, 0.1, b.h - 0.6, 0, H + 0.12, 0, dark],
-        ['box', b.w + 0.1, 0.5, b.h + 0.1, 0, 0.25, 0, '#2a1d3f'],
+        ['box', b.w + 0.1, 0.5, b.h + 0.1, 0, 0.25, 0, '#34392d'],
       );
       for (let y = 1.3; y < H - 0.5; y += 1.25)
         for (let x = -b.w / 2 + 1; x < b.w / 2 - 0.4; x += 1.5) {
@@ -916,14 +933,14 @@ export class Stage {
             x,
             y,
             b.h / 2 + 0.01,
-            on ? rng.pick([th.pane, '#ff9adf', '#7df0ff']) : '#3a2f5e',
+            on ? rng.pick([th.pane, '#ffc16a', '#b6d2db']) : '#354242',
             { g: on ? 0.9 : 0 },
           ]);
         }
       parts.push(
-        ['box', 1.6, 0.8, 1.4, -b.w / 4, H + 0.5, -b.h / 5, '#a79fc4'],
-        ['cyl', 1.5, 1.2, 1.5, b.w / 4, H + 0.8, -b.h / 6, '#8a6b86'],
-        ['box', 0.08, 2.2, 0.08, b.w / 3, H + 1.2, b.h / 4, '#8d86a8'],
+        ['box', 1.6, 0.8, 1.4, -b.w / 4, H + 0.5, -b.h / 5, '#acaca0'],
+        ['cyl', 1.5, 1.2, 1.5, b.w / 4, H + 0.8, -b.h / 6, '#867566'],
+        ['box', 0.08, 2.2, 0.08, b.w / 3, H + 1.2, b.h / 4, '#839499'],
         ['box', 0.2, 0.2, 0.2, b.w / 3, H + 2.3, b.h / 4, '#ff4d5e', { g: 2 }],
       );
     } else {
@@ -931,14 +948,14 @@ export class Stage {
       parts.push(
         ['box', b.w + 0.3, 0.24, b.h + 0.3, 0, 2.55, 0, th.trim],
         ['box', b.w - 0.5, 0.1, b.h - 0.5, 0, 2.7, 0, mid],
-        ['box', b.w + 0.36, 0.08, 0.1, 0, 2.55, b.h / 2 + 0.16, neon, { g: 1.6 }],
+        ['box', b.w + 0.36, 0.08, 0.1, 0, 2.55, b.h / 2 + 0.16, fascia, { g: 0.6 }],
       );
       for (let x = -b.w / 2 + 1.5; x < b.w / 2 - 1; x += 2.4)
         parts.push(['box', 0.12, 0.06, b.h - 0.7, x, 2.76, 0, dark]);
       if (b.w > 7)
         parts.push(
-          ['box', 1.5, 0.7, 1.2, b.w / 4, 3.05, -b.h / 5, '#a79fc4'],
-          ['disc', 0.9, 0.1, 0.9, b.w / 4, 3.45, -b.h / 5, '#5d5480'],
+          ['box', 1.5, 0.7, 1.2, b.w / 4, 3.05, -b.h / 5, '#acaca0'],
+          ['disc', 0.9, 0.1, 0.9, b.w / 4, 3.45, -b.h / 5, '#576766'],
         );
     }
     const m = new T.Mesh(build(parts), this.mat);
@@ -949,9 +966,9 @@ export class Stage {
       c.width = b.sign.length * 13 + 14;
       c.height = 26;
       const x = c.getContext('2d');
-      x.fillStyle = '#1a1230';
+      x.fillStyle = '#151e1a';
       x.fillRect(0, 0, c.width, 26);
-      x.strokeStyle = neon;
+      x.strokeStyle = fascia;
       x.lineWidth = 2;
       x.strokeRect(2, 2, c.width - 4, 22);
       x.font = '900 18px Archivo, Arial';
@@ -1009,7 +1026,7 @@ export class Stage {
     }
     disc.rotateX(-Math.PI / 2);
     const holeM = new T.MeshBasicMaterial({
-        color: '#241433',
+        color: '#272620',
         transparent: true,
         opacity: 0.55,
         depthWrite: false,
@@ -1387,7 +1404,7 @@ export class Stage {
     for (const b of Object.values(d)) b.end();
     this.rings.end();
     this.discs.end();
-    this.waterM.uniforms.t.value = this.gridM.uniforms.t.value = t;
+    this.waterM.uniforms.t.value = t;
     for (const w of this.wheels) w.rotation.z = t * 0.12;
     for (const f of this.flashes) {
       f.t = Math.max(0, f.t - dt * 4.5);

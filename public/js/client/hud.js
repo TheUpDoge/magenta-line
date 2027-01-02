@@ -1,6 +1,7 @@
-// Everything drawn over the battlefield, styled like a camcorder's on-screen display.
+// Everything drawn over the battlefield, including field instruments and team markers.
 import { el, put, text, show, mmss } from './dom.js';
 import {
+  TEAMS,
   B,
   KITS,
   KIT_IDS,
@@ -27,8 +28,8 @@ import { kitPic } from './portraits.js';
 import { line, speak } from './chatter.js';
 
 const LET = 'ABCDEFGH',
-  PAPER = '#fff3fb',
-  INK = '#1b0f33';
+  PAPER = '#fff8de',
+  INK = '#151e1a';
 const KEYS = { build: 'B', call: 'V', unit: 'T' };
 /** What the driver's gadget button does in this vehicle, if anything. Everywhere else it changes seat. */
 const trick = (V, me) => {
@@ -53,7 +54,7 @@ const myGuns = (V, me) =>
 const HINTS = {
   strutter: '\nSpace  fold wings or walk    Right mouse  winch',
   bounce: '\nSpace  hop',
-  swan: '\nRight mouse  honk',
+  swan: '\nRight mouse  sonic horn',
   skywriter: '\nRight mouse  paint bombs    Space  smoke',
   tram: '\nA and D  along the line',
   press: '\nDrive through walls',
@@ -78,7 +79,7 @@ export class Hud {
       el(
         'div.osd.tl',
         {},
-        el('div.rec', {}, el('i'), $('clock', 'b'), $('mode', 'span')),
+        el('div.chrono', {}, el('i'), $('clock', 'b'), $('mode', 'span')),
         this.mini,
         $('purse', 'div', (this.purTk = el('span')), (this.purSc = el('span'))),
       ),
@@ -171,8 +172,8 @@ export class Hud {
         bar,
         box: el(
           'div.side.s' + i,
-          {},
-          i ? [n, el('span', {}, 'Tide')] : [el('span', {}, 'Flamingo'), n],
+          { role: 'group', 'aria-label': TEAMS[i].name },
+          i ? [n, el('span', {}, TEAMS[i].short)] : [el('span', {}, TEAMS[i].short), n],
           el('div.bar', {}, bar),
         ),
       };
@@ -333,7 +334,7 @@ export class Hud {
       );
       A.play('pick', 0.5);
     } else if (type === 'tech') {
-      this.shout(d[1] === 'home' ? 'Tech aboard' : 'Tech found. Walk them to the bus.', 0);
+      this.shout(d[1] === 'home' ? 'Tech aboard' : 'Tech found. Walk them to the truck.', 0);
       A.play('pick', 0.5);
     } else if (type === 'wave') {
       this.shout(`Static wave ${d[1]}`, 1);
@@ -1194,7 +1195,7 @@ export class Hud {
             el(
               'caption',
               {},
-              this.ops ? 'Squad' : t ? 'Cyan Tide' : 'Flamingo Brigade',
+              this.ops ? 'Squad' : TEAMS[t].name,
               all.length > L.length ? el('small', {}, `  top ${n} of ${all.length}`) : '',
             ),
             el(
@@ -1424,12 +1425,12 @@ export class Hud {
       if (inp.touching)
         for (const s of Object.values(inp.sticks))
           if (s.id !== null) {
-            g.strokeStyle = 'rgba(255,243,251,.55)';
+            g.strokeStyle = 'rgba(255,248,222,.55)';
             g.lineWidth = 3;
             g.beginPath();
             g.arc(s.ox, s.oy, 52, 0, 7);
             g.stroke();
-            g.fillStyle = 'rgba(255,243,251,.6)';
+            g.fillStyle = 'rgba(255,248,222,.6)';
             g.beginPath();
             g.arc(s.ox + s.x * 52, s.oy + s.y * 52, 22, 0, 7);
             g.fill();

@@ -1,11 +1,13 @@
 # Magenta Line
 
 [![Tests](https://github.com/TheUpDoge/magenta-line/actions/workflows/test.yml/badge.svg)](https://github.com/TheUpDoge/magenta-line/actions/workflows/test.yml)
-[![MIT licence](https://img.shields.io/badge/licence-MIT-ff3d9a)](LICENSE)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-465333)](LICENSE)
 
-A top-down squad shooter for the browser, set in a retrowave war over the airwaves. Lead a small squad through a campaign, or join a battlefield with 64 troopers a side, sixteen vehicles, seven classes and a career that grows with every match. Bots fill every empty place, so it is a full battle even when you are alone.
+A top-down squad shooter for the browser, drawn like a 1980s adventure comic. Lead a small squad through a campaign, or join a battlefield with 64 troopers a side, sixteen vehicles, seven classes and a career that grows with every match. Bots fill every empty place, so it is a full battle even when you are alone.
 
-![Eight seconds of play: a tower fight at an airport, a lowrider jumping a tyre wall, a battle in the snow and a biplane bombing the docks](docs/play.webp)
+![The illustrated Coastal Command field manual and a live battle](public/share.png)
+
+The field manual uses olive ink on a khaki map grid. In battle the Flamingo Brigade wears red and Blue Tide wears blue. Their score bars are solid and striped respectively. In Operations the Static wear grey. Gold rings mark the tower on the air.
 
 This is an original game. Its world, factions, maps, weapons, characters, models, sound and music were made for it. It takes genre ideas from squad shooters, large-scale vehicle battlers, transforming-mech strategy games, logistics war games and artillery comedies, and copies no content from any of them.
 
@@ -24,7 +26,10 @@ npm start
 
 Open the address it prints. Friends on the same network open the second one, on a computer or a phone. There is no build step.
 
-![Magenta Line on a phone: the title page, two battles and the loadout page](docs/phone.webp)
+<p>
+  <img src="docs/field-title.png" width="240" alt="Phone title menu with the illustrated field manual" />
+  <img src="docs/field-battle.png" width="240" alt="Full Spectrum on a phone with touch controls" />
+</p>
 
 | | Mouse and keyboard | Touch | Gamepad |
 |---|---|---|---|
@@ -43,8 +48,8 @@ Settings has a classic mouse scheme as well: left walks, right fires, both throw
 ## What is in it
 
 - **Full Spectrum**: 64 troopers a side on maps more than twice the usual size, with seven towers and every vehicle. Squads of up to four make 16 commanders a side, people or bots. Towers drain the other side, and one tower at a time goes *on the air* and counts for three. A battle takes about twelve minutes. 32 and 48 a side are there for slower devices.
-- **Operations**: eight missions with a platoon that remembers. Survivors are promoted, the fallen go on a shelf of tapes and stay there.
-- **Signal War**: hold relay towers. **Breach**: attack or defend uplinks sector by sector. **Tape Run**: steal the other side's master tape. **Skirmish**: first to 200 kills. **Long Wave**: a longer war where towers pay for units you order from headquarters, supply buses feed the towers, and it ends when an HQ falls.
+- **Operations**: eight missions with a platoon that remembers. Survivors earn promotions. The fallen stay on the roll of honour.
+- **Signal War**: hold relay towers. **Breach**: attack or defend uplinks sector by sector. **Tape Run**: steal the other side's master tape. **Skirmish**: first to 200 kills. **Long Wave**: a longer war where towers pay for units you order from headquarters, supply trucks restock the towers, and it ends when an HQ falls.
 - Thirteen battle maps and eight mission maps, all destructible: props break, explosions dig craters, and rock can be opened.
 - Sixteen vehicles, most of them with a trick nothing else has, and flak guns to shoot the flying ones down.
 - Building with scrap, call-ins, and party crates with things like a disco ball that rolls.
@@ -53,23 +58,23 @@ Settings has a classic mouse scheme as well: left walks, right fires, both throw
 
 ### Vehicles
 
-![The whole motor pool on the start line at Velour Speedway](docs/vehicles.png)
+![Nine updated vehicle models from the in-game field manual](docs/vehicles.png)
 
-| | |
+| Vehicle | Role |
 |---|---|
-| Coupe, Scoot | Fast and thin-skinned. The Coupe has a gun for whoever rides shotgun |
-| Tour Bus | Carries six, and your side can come back in at it. Feeds towers in Long Wave |
+| Scout 4×4, Dispatch Bike | Fast and thin-skinned. The Scout 4×4 has a gun for whoever rides shotgun |
+| Troop Carrier | Carries six, and your side can come back in at it. Feeds towers in Long Wave |
 | Slab | Slow armour with a cannon. Weakest from behind |
 | Strutter | A walker that folds its legs and flies. In the air it winches up other vehicles |
 | Skimmer | A hovercraft |
 | Dragonfly | Chain gun and rockets from above |
-| Woofer | Artillery made from a sound system, good for 60 metres |
+| Mortar Truck | Mobile mortar with a 60-metre reach |
 | Blimp | Eight seats, two gunners, and your side can jump out of it |
-| Bounce | A lowrider that jumps walls and lands on people |
-| Soft Serve | An ice cream van: patches up and restocks friends, slows enemies down with scoops |
-| Light Show | Lasers and a mirror ball. Enemies near it show up on your side's map |
-| Vinyl Press | A road roller. Shrugs off shells from the front, flattens walls, soft behind |
-| Swan Song | Quick on water, slow on land, and its honk throws people off their feet |
+| Jackal | A scout buggy that jumps walls and lands on enemies |
+| Field Support | Repairs and resupplies allies and slows enemies with foam |
+| Radar Truck | Lasers and a rotating radar array. Enemies near it show up on your side's map |
+| Breach Roller | An armoured roller. Shrugs off shells from the front, flattens walls, soft behind |
+| River Patrol | Quick on water, slow on land, and its sonic horn throws people off their feet |
 | Skywriter | A biplane that never stops: paint bombs and smoke |
 | Night Tram | Runs on rails with two gunners. Nothing can push it, and your side can come back in at it |
 
@@ -122,8 +127,7 @@ Want to change something? [CONTRIBUTING.md](CONTRIBUTING.md) says where things g
 
 ## Licence
 
-The game is under the [MIT licence](LICENSE). Three things in it belong to other people and keep their own licences:
+The game is under the [MIT licence](LICENSE). The following components keep their own licences:
 
 - Three.js 0.186.1, MIT, in `public/vendor/`
-- Archivo and VT323, SIL Open Font License 1.1, in `public/fonts/`
-- Permanent Marker, Apache License 2.0, in `public/fonts/`
+- [Archivo](public/fonts/Archivo.LICENSE.txt), [Saira Stencil One](public/fonts/SairaStencilOne.LICENSE.txt) and [VT323](public/fonts/VT323.LICENSE.txt), SIL Open Font License 1.1, in `public/fonts/`. These fonts load locally.
